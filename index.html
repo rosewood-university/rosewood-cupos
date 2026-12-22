@@ -9,11 +9,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
 <style>
   .cupo-ok{background:#1f4233;color:#d1fae5}
   .cupo-full{background:#5a1e2b;color:#fecdd3}
   .cupo-over{background:#7c2d12;color:#fed7aa}
   textarea,input,select{color-scheme:dark}
+  body:not(.is-admin) .admin-only{display:none !important}
 </style>
 <script>
 tailwind.config = {
@@ -40,10 +44,15 @@ tailwind.config = {
       <button onclick="openExportModal('lobby')" type="button" class="px-3.5 py-2 rounded-xl bg-burgundy text-parchment text-xs sm:text-sm font-semibold border border-gold/30 cursor-pointer">Lista Lobby</button>
       <button onclick="openExportModal('grupo')" type="button" class="px-3.5 py-2 rounded-xl bg-forest text-parchment text-xs sm:text-sm font-semibold border border-emerald-400/30 cursor-pointer">Lista Grupo</button>
       <button onclick="exportBackupJson()" type="button" class="px-3 py-2 rounded-xl bg-[#1c1714] text-goldLight text-xs font-semibold border border-gold/35 cursor-pointer" title="Guardar respaldo"><i class="fa-solid fa-download"></i></button>
-      <label class="px-3 py-2 rounded-xl bg-[#1c1714] text-parchment text-xs font-semibold border border-gold/25 cursor-pointer" title="Cargar respaldo">
+      <label class="admin-only px-3 py-2 rounded-xl bg-[#1c1714] text-parchment text-xs font-semibold border border-gold/25 cursor-pointer" title="Cargar respaldo">
         <i class="fa-solid fa-upload"></i><input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
       </label>
-      <button onclick="openResetModal()" type="button" title="Restablecer" class="px-3 py-2 rounded-xl bg-[#14100e] text-parchment/70 border border-gold/20 cursor-pointer"><i class="fa-solid fa-rotate-left"></i></button>
+      <button onclick="openResetModal()" type="button" title="Restablecer" class="admin-only px-3 py-2 rounded-xl bg-[#14100e] text-parchment/70 border border-gold/20 cursor-pointer"><i class="fa-solid fa-rotate-left"></i></button>
+      <div class="flex items-center gap-2 pl-2 ml-1 border-l border-gold/20">
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-parchment/30" title="Estado"></span>
+        <span id="sync-label" class="text-[11px] text-parchment/55 whitespace-nowrap">Local</span>
+        <button id="sync-btn" onclick="openLoginModal()" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-[#1c1714] text-goldLight text-[11px] font-semibold border border-gold/30 cursor-pointer">Entrar</button>
+      </div>
     </div>
   </div>
 </header>
@@ -68,7 +77,7 @@ tailwind.config = {
     </div>
   </section>
 
-  <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+  <section class="admin-only rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
     <div class="flex items-center justify-between">
       <h2 class="font-serifDisplay font-bold text-base text-goldLight">Cupos máximos</h2>
       <button onclick="toggleSection('caps-body', this)" type="button" class="text-xs text-parchment/70 hover:text-goldLight cursor-pointer">Expandir</button>
@@ -117,7 +126,7 @@ tailwind.config = {
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
     <div class="xl:col-span-4 space-y-5">
 
-      <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+      <section class="admin-only rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="font-serifDisplay font-bold text-base text-goldLight">Lector de Fichas</h2>
           <button onclick="toggleSection('ficha-body', this)" type="button" class="text-xs text-parchment/70 hover:text-goldLight cursor-pointer">Minimizar</button>
@@ -132,7 +141,7 @@ tailwind.config = {
         </div>
       </section>
 
-      <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+      <section class="admin-only rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="font-serifDisplay font-bold text-base text-goldLight">Nuevo / Editar</h2>
           <div class="flex items-center gap-2">
@@ -210,6 +219,22 @@ tailwind.config = {
   </div>
 </div>
 
+<div id="login-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="w-full max-w-sm rounded-2xl bg-[#161210] border border-gold/35 p-5 space-y-4">
+    <div class="flex justify-between items-center">
+      <h3 class="font-serifDisplay font-bold text-lg text-goldLight">Entrar como administrador</h3>
+      <button onclick="closeLoginModal()" type="button" class="cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p class="text-xs text-parchment/55">Solo hace falta una vez por dispositivo. Sin entrar, la página se ve pero no se edita.</p>
+    <form onsubmit="doLogin(event)" class="space-y-2">
+      <input id="login-email" type="email" autocomplete="username" placeholder="Correo" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+      <input id="login-pass" type="password" autocomplete="current-password" placeholder="Contraseña" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-forest text-parchment text-sm font-semibold border border-emerald-400/30 cursor-pointer">Entrar</button>
+    </form>
+    <div id="login-error" class="hidden text-xs text-rose-300"></div>
+  </div>
+</div>
+
 <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
   <div class="w-full max-w-md rounded-2xl bg-[#161210] border border-gold/35 p-5 space-y-4">
     <h3 class="font-serifDisplay font-bold text-lg text-goldLight">Restablecer datos base</h3>
@@ -227,6 +252,25 @@ tailwind.config = {
 /* ============================================================
    ROSEWOOD UNIVERSITY — Gestor de Cupos
    ============================================================ */
+
+/* ============================================================
+   CONFIGURACIÓN DE FIREBASE
+   Pegá acá los datos que te da la consola de Firebase.
+   Si lo dejás vacío, la app funciona igual pero solo en este
+   navegador (modo local), sin sincronizar.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey:       "",
+  authDomain:   "",
+  databaseURL:  "",
+  projectId:    "",
+  storageBucket:"",
+  messagingSenderId: "",
+  appId:        ""
+};
+
+/* Nodo donde se guarda todo dentro de la base */
+const DB_PATH = 'rosewood';
 
 const STORAGE_KEY  = 'rosewood_university_v4';
 const CAPS_KEY     = 'rosewood_caps_v2';
@@ -299,6 +343,7 @@ function loadGroups(){
 function saveGroups(){
   try{ localStorage.setItem(GROUPS_KEY, JSON.stringify({ puestos:customPuestos, clubes:customClubes })); }
   catch(e){ console.warn(e); }
+  queueRemotePush();
 }
 
 function defaultCaps(){
@@ -437,8 +482,8 @@ function cleanLine(line){
 }
 
 /* ---------- Persistencia ---------- */
-function saveData(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(characters)); }catch(e){ console.warn(e); } }
-function saveCaps(){ try{ localStorage.setItem(CAPS_KEY, JSON.stringify(caps)); }catch(e){ console.warn(e); } }
+function saveData(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(characters)); }catch(e){ console.warn(e); } queueRemotePush(); }
+function saveCaps(){ try{ localStorage.setItem(CAPS_KEY, JSON.stringify(caps)); }catch(e){ console.warn(e); } queueRemotePush(); }
 function loadCaps(){
   caps = defaultCaps();
   try{
@@ -657,6 +702,186 @@ function loadData(){
   saveData();
 }
 
+/* ============================================================
+   SINCRONIZACIÓN CON FIREBASE
+   ============================================================ */
+let fbReady    = false;   // el SDK cargó y la config está completa
+let fbDb       = null;
+let fbAuth     = null;
+let isAdmin    = false;   // sesión iniciada con permiso de escritura
+let applyingRemote = false;  // estamos aplicando datos que vinieron del server
+let pushTimer  = null;
+let remoteSeen = false;   // ya llegó al menos una respuesta del server
+let lastRemoteAt = 0;
+
+function syncConfigured(){
+  return !!(FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.apiKey);
+}
+
+function canEdit(){
+  return !fbReady || isAdmin;   // sin sync configurada, se edita libremente
+}
+
+function setSyncUi(state, text){
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  const btn = document.getElementById('sync-btn');
+  if (!dot || !lbl || !btn) return;
+  const colors = { local:'bg-parchment/30', off:'bg-amber-400', on:'bg-emerald-400', error:'bg-rose-400' };
+  dot.className = 'w-2 h-2 rounded-full ' + (colors[state] || colors.local);
+  lbl.textContent = text;
+  if (state === 'off'){ btn.textContent = 'Entrar'; btn.setAttribute('onclick','openLoginModal()'); btn.classList.remove('hidden'); }
+  else if (state === 'on'){ btn.textContent = 'Salir'; btn.setAttribute('onclick','doLogout()'); btn.classList.remove('hidden'); }
+  else btn.classList.add('hidden');
+  document.body.classList.toggle('is-admin', canEdit());
+}
+
+function initSync(){
+  if (!syncConfigured()){
+    fbReady = false;
+    setSyncUi('local', 'Solo en este equipo');
+    return;
+  }
+  if (typeof firebase === 'undefined' || !firebase.initializeApp){
+    fbReady = false;
+    setSyncUi('error', 'Sin conexión');
+    console.warn('El SDK de Firebase no cargó; sigo en modo local.');
+    return;
+  }
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb   = firebase.database();
+    fbAuth = firebase.auth();
+    fbReady = true;
+  }catch(e){
+    fbReady = false;
+    setSyncUi('error', 'Error de conexión');
+    console.warn('No pude inicializar Firebase:', e);
+    return;
+  }
+
+  setSyncUi('off', 'Cargando...');
+
+  fbAuth.onAuthStateChanged(user => {
+    isAdmin = !!user;
+    if (isAdmin) setSyncUi('on', 'Editando');
+    else setSyncUi('off', 'Solo lectura');
+    closeLoginModal();
+    resetForm();
+    render();
+  });
+
+  fbDb.ref(DB_PATH).on('value', snap => {
+    const val = snap.val();
+    remoteSeen = true;
+    if (!val){
+      /* La base está vacía: si sos admin, subimos lo que hay acá */
+      if (isAdmin) pushRemote(true);
+      return;
+    }
+    applyRemote(val);
+  }, err => {
+    console.warn('Lectura de Firebase falló:', err);
+    setSyncUi('error', 'Sin conexión');
+  });
+
+  fbDb.ref('.info/connected').on('value', snap => {
+    if (snap.val() === false && fbReady) setSyncUi('error', 'Reconectando...');
+    else if (fbReady) setSyncUi(isAdmin ? 'on' : 'off', isAdmin ? 'Editando' : 'Solo lectura');
+  });
+}
+
+function applyRemote(val){
+  applyingRemote = true;
+  try{
+    if (val.grupos && typeof val.grupos === 'object'){
+      const baseKeys = new Set(BASE_PUESTOS.map(p => p.key).concat(BASE_CLUBES.map(c => c.key)));
+      customPuestos = (val.grupos.puestos || []).filter(x => x && x.key && x.label && !baseKeys.has(x.key));
+      customClubes  = (val.grupos.clubes  || []).filter(x => x && x.key && x.label && x.lider && !baseKeys.has(x.key));
+      saveGroups(); rebuildGroups();
+    }
+    if (val.caps && typeof val.caps === 'object'){ caps = { ...defaultCaps(), ...val.caps }; saveCaps(); }
+    ensureCaps();
+    if (Array.isArray(val.characters)){ characters = val.characters.map(normalizeRecord); saveData(); }
+    lastRemoteAt = val.updatedAt || Date.now();
+  }catch(e){
+    console.warn('No pude aplicar los datos remotos:', e);
+  }
+  applyingRemote = false;
+  refreshGroupSelects();
+  render();
+}
+
+function queueRemotePush(){
+  if (!fbReady || !isAdmin || applyingRemote) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => pushRemote(false), 600);
+}
+
+function pushRemote(silent){
+  if (!fbReady || !isAdmin) return;
+  fbDb.ref(DB_PATH).set({
+    characters,
+    caps,
+    grupos: { puestos: customPuestos, clubes: customClubes },
+    updatedAt: Date.now()
+  }).then(() => {
+    if (!silent) setSyncUi('on', 'Guardado');
+    setTimeout(() => { if (fbReady && isAdmin) setSyncUi('on', 'Editando'); }, 1500);
+  }).catch(err => {
+    console.warn('Escritura rechazada:', err);
+    showToast('No se pudo guardar en la nube: ' + (err && err.code ? err.code : 'error'), 'error');
+  });
+}
+
+function openLoginModal(){
+  document.getElementById('login-error').classList.add('hidden');
+  document.getElementById('login-modal').classList.remove('hidden');
+  const e = document.getElementById('login-email');
+  if (e && typeof e.focus === 'function') e.focus();
+}
+function closeLoginModal(){
+  const m = document.getElementById('login-modal');
+  if (m) m.classList.add('hidden');
+  const pw = document.getElementById('login-pass');
+  if (pw) pw.value = '';
+}
+
+function doLogin(e){
+  e.preventDefault();
+  if (!fbReady) return;
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const box   = document.getElementById('login-error');
+  if (!email || !pass){ box.textContent = 'Completá correo y contraseña.'; box.classList.remove('hidden'); return; }
+  fbAuth.signInWithEmailAndPassword(email, pass)
+    .then(() => { closeLoginModal(); showToast('Listo, ya podés editar.'); })
+    .catch(err => {
+      const msgs = {
+        'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+        'auth/wrong-password':     'Contraseña incorrecta.',
+        'auth/user-not-found':     'Ese correo no está registrado.',
+        'auth/too-many-requests':  'Demasiados intentos. Esperá un rato.',
+        'auth/network-request-failed': 'Sin conexión.'
+      };
+      box.textContent = msgs[err.code] || ('No pude entrar (' + err.code + ').');
+      box.classList.remove('hidden');
+      document.getElementById('login-pass').value = '';
+    });
+}
+
+function doLogout(){
+  if (!fbReady) return;
+  fbAuth.signOut().then(() => showToast('Saliste. La página queda en solo lectura.', 'info'));
+}
+
+/* Bloquea las acciones de edición cuando no hay permiso */
+function guardEdit(){
+  if (canEdit()) return true;
+  showToast('Entrá como administrador para editar.', 'info');
+  return false;
+}
+
 /* ---------- Toast con Deshacer ---------- */
 function showToast(msg, type = 'success', allowUndo = false){
   const toast = document.getElementById('toast');
@@ -685,6 +910,7 @@ function showToast(msg, type = 'success', allowUndo = false){
 }
 
 function undoDelete(){
+  if (!guardEdit()) return;
   if (!lastDeleted) return;
   const { item, index } = lastDeleted;
   characters.splice(Math.min(Math.max(index,0), characters.length), 0, item);
@@ -939,6 +1165,7 @@ function livePreview(){
 }
 
 function parseFicha(addDirect){
+  if (!guardEdit()) return;
   const raw = document.getElementById('raw-ficha').value.trim();
   if (!raw) return showToast('Pegá primero una ficha.', 'info');
   const d = extractFicha(raw);
@@ -1069,6 +1296,7 @@ function commitNew(entry, fromFicha){
 
 function handleFormSubmit(e){
   e.preventDefault();
+  if (!guardEdit()) return;
   const editId = document.getElementById('edit-id').value;
   const name   = capitalizeName(document.getElementById('input-name').value);
   const fandom = document.getElementById('input-fandom').value.trim();
@@ -1118,6 +1346,7 @@ function handleFormSubmit(e){
 }
 
 function editCharacter(id){
+  if (!guardEdit()) return;
   const c = characters.find(x => x.id === id);
   if (!c) return;
   document.getElementById('edit-id').value = c.id;
@@ -1128,6 +1357,7 @@ function editCharacter(id){
 }
 
 function toggleStatus(id){
+  if (!guardEdit()) return;
   const c = characters.find(x => x.id === id);
   if (!c) return;
   if (c.status === 'Reservado'){
@@ -1140,6 +1370,7 @@ function toggleStatus(id){
 }
 
 function deleteCharacter(id){
+  if (!guardEdit()) return;
   const idx = characters.findIndex(c => c.id === id);
   if (idx === -1) return;
   const [removed] = characters.splice(idx, 1);
@@ -1181,6 +1412,7 @@ function renderCapsEditor(){
 }
 
 function setCap(key, value){
+  if (!guardEdit()) return;
   const n = parseInt(value, 10);
   caps[key] = Number.isFinite(n) && n >= 0 ? n : 0;
   saveCaps(); renderCapsEditor(); renderPills();
@@ -1191,6 +1423,7 @@ function slugKey(label){ return String(label||'').trim().replace(/\s+/g,' '); }
 function keyTaken(key){ return PUESTO_KEYS.includes(key) || CLUB_KEYS.includes(key); }
 
 function addPuesto(){
+  if (!guardEdit()) return;
   const label = document.getElementById('new-puesto-label').value.trim();
   const cap   = parseInt(document.getElementById('new-puesto-cap').value, 10);
   const mat   = document.getElementById('new-puesto-materia').checked;
@@ -1207,6 +1440,7 @@ function addPuesto(){
 }
 
 function addClub(){
+  if (!guardEdit()) return;
   const label = document.getElementById('new-club-label').value.trim();
   const lider = document.getElementById('new-club-lider').value.trim() || 'Líder';
   const capL  = parseInt(document.getElementById('new-club-capl').value, 10);
@@ -1227,6 +1461,7 @@ function addClub(){
 }
 
 function deleteGroup(key){
+  if (!guardEdit()) return;
   if (!isCustom(key)) return showToast('Los puestos y clubes de fábrica no se borran.', 'error');
   const afectados = characters.filter(c => (c.asignaciones||[]).some(a => a.grupo === key));
   const msg = afectados.length
@@ -1253,6 +1488,7 @@ function refreshGroupSelects(){
 }
 
 function bumpCap(key, delta){
+  if (!guardEdit()) return;
   caps[key] = Math.max(0, getCap(key) + delta);
   saveCaps(); renderCapsEditor(); renderPills();
 }
@@ -1385,12 +1621,12 @@ function render(){
       + '<div><div class="flex items-start justify-between gap-2"><div class="min-w-0">'
       + '<h3 class="font-serifDisplay font-bold text-base text-parchment break-words">' + escapeHtml(c.name) + '</h3>'
       + '<p class="text-xs text-goldLight/85 truncate">' + escapeHtml(c.fandom || '—') + '</p>' + alias + '</div>'
-      + '<button type="button" onclick="toggleStatus(&quot;' + attrSafe(c.id) + '&quot;)" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer '
+      + '<button type="button" onclick="toggleStatus(&quot;' + attrSafe(c.id) + '&quot;)" class="' + (canEdit() ? '' : 'pointer-events-none ') + 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer '
       + (isOc ? 'bg-forest text-emerald-100' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30') + '">'
       + (isOc ? '🔑 Ocupado' : '⏳ Reservado') + '</button></div>'
       + '<div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">' + badges + sinCupo + '</div>'
       + '<div class="mt-2 text-xs text-parchment/75">' + escapeHtml(normalizeOwner(c.owner)) + '</div>' + warn + '</div>'
-      + '<div class="pt-2 border-t border-gold/10 flex items-center justify-end gap-1">'
+      + '<div class="admin-only pt-2 border-t border-gold/10 flex items-center justify-end gap-1">'
       + '<button type="button" onclick="editCharacter(&quot;' + attrSafe(c.id) + '&quot;)" class="w-7 h-7 rounded-lg bg-[#14100e] text-parchment/70 hover:text-goldLight cursor-pointer" title="Editar"><i class="fa-solid fa-pen text-xs"></i></button>'
       + '<button type="button" onclick="deleteCharacter(&quot;' + attrSafe(c.id) + '&quot;)" class="w-7 h-7 rounded-lg bg-[#14100e] text-parchment/70 hover:text-rose-200 cursor-pointer" title="Eliminar"><i class="fa-solid fa-trash text-xs"></i></button>'
       + '</div></article>';
@@ -1532,6 +1768,7 @@ function exportBackupJson(){
 }
 
 function importBackupJson(event){
+  if (!guardEdit()) return;
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1561,19 +1798,22 @@ function importBackupJson(event){
 function openResetModal(){ document.getElementById('reset-modal').classList.remove('hidden'); }
 function closeResetModal(){ document.getElementById('reset-modal').classList.add('hidden'); }
 function confirmResetData(){
+  if (!guardEdit()) return;
   characters = INITIAL_DATA.map(normalizeRecord);
   saveData(); closeResetModal(); clearAllFilters();
   showToast('Restablecido a la base inicial.');
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape'){ closeExportModal(); closeResetModal(); document.getElementById('dup-modal').classList.add('hidden'); }
+  if (e.key === 'Escape'){ closeExportModal(); closeResetModal(); closeLoginModal(); document.getElementById('dup-modal').classList.add('hidden'); }
 });
 
 document.addEventListener("DOMContentLoaded", () => {
   loadData();
   resetForm();
+  document.body.classList.add('is-admin');   /* por defecto editable; initSync lo ajusta */
   render();
+  initSync();
 });
 </script>
 </body>
