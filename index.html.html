@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rosewood University — Gestor de Cupos, Clubes y Puestos</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<style>
+  .cupo-ok{background:#1f4233;color:#d1fae5}
+  .cupo-full{background:#5a1e2b;color:#fecdd3}
+  .cupo-over{background:#7c2d12;color:#fed7aa}
+  textarea,input,select{color-scheme:dark}
+</style>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    colors:{ ink:'#0d0b0a', parchment:'#f4efe6', gold:'#c5a059', goldLight:'#e3c78a',
+             burgundy:'#5a1e2b', forest:'#1f4233', forestLight:'#2c5c47' },
+    fontFamily:{ cinzel:['Cinzel','serif'], serifDisplay:['"Playfair Display"','serif'], sans:['Inter','sans-serif'] }
+  }}
+};
+</script>
+</head>
+<body class="bg-ink text-parchment font-sans min-h-screen">
+
+<header class="border-b border-gold/25 bg-[#120e0c]/95 sticky top-0 z-30 backdrop-blur">
+  <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 text-xs uppercase tracking-[0.22em] text-goldLight/80">
+        <i class="fa-solid fa-key text-gold"></i><span>Rosewood University</span>
+      </div>
+      <h1 class="font-cinzel text-xl sm:text-2xl font-bold text-parchment">Gestor de Cupos, Clubes y Puestos</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="openExportModal('cupos')" type="button" class="px-3.5 py-2 rounded-xl bg-gold text-ink text-xs sm:text-sm font-bold border border-gold cursor-pointer"><i class="fa-solid fa-list-check mr-1"></i>Lista de Cupos</button>
+      <button onclick="openExportModal('lobby')" type="button" class="px-3.5 py-2 rounded-xl bg-burgundy text-parchment text-xs sm:text-sm font-semibold border border-gold/30 cursor-pointer">Lista Lobby</button>
+      <button onclick="openExportModal('grupo')" type="button" class="px-3.5 py-2 rounded-xl bg-forest text-parchment text-xs sm:text-sm font-semibold border border-emerald-400/30 cursor-pointer">Lista Grupo</button>
+      <button onclick="exportBackupJson()" type="button" class="px-3 py-2 rounded-xl bg-[#1c1714] text-goldLight text-xs font-semibold border border-gold/35 cursor-pointer" title="Guardar respaldo"><i class="fa-solid fa-download"></i></button>
+      <label class="px-3 py-2 rounded-xl bg-[#1c1714] text-parchment text-xs font-semibold border border-gold/25 cursor-pointer" title="Cargar respaldo">
+        <i class="fa-solid fa-upload"></i><input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
+      </label>
+      <button onclick="openResetModal()" type="button" title="Restablecer" class="px-3 py-2 rounded-xl bg-[#14100e] text-parchment/70 border border-gold/20 cursor-pointer"><i class="fa-solid fa-rotate-left"></i></button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+  <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="rounded-2xl bg-[#161210] border border-gold/20 p-4"><div class="text-xs text-parchment/60">Personajes ocupados</div><div id="stat-ocupados" class="text-2xl font-bold text-goldLight mt-1">0</div></div>
+    <div class="rounded-2xl bg-[#161210] border border-gold/20 p-4"><div class="text-xs text-parchment/60">Reservados</div><div id="stat-reservados" class="text-2xl font-bold text-amber-300 mt-1">0</div></div>
+    <div class="rounded-2xl bg-[#161210] border border-rose-300/20 p-4"><div class="text-xs text-rose-200/75">🏛️ Con puesto</div><div id="stat-adultos" class="text-2xl font-bold text-rose-200 mt-1">0</div></div>
+    <div class="rounded-2xl bg-[#161210] border border-emerald-300/20 p-4"><div class="text-xs text-emerald-200/75">🏆 En club</div><div id="stat-estudiantes" class="text-2xl font-bold text-emerald-200 mt-1">0</div></div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="rounded-2xl bg-[#161210] border border-rose-300/20 p-4 space-y-2">
+      <h2 class="text-xs uppercase font-semibold text-rose-200">🏛️ Puestos del Campus</h2>
+      <div id="puestos-pills" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <div class="rounded-2xl bg-[#161210] border border-emerald-300/20 p-4 space-y-2">
+      <h2 class="text-xs uppercase font-semibold text-emerald-200">🏆 Clubes &amp; Equipos</h2>
+      <div id="clubes-pills" class="flex flex-wrap gap-1.5"></div>
+    </div>
+  </section>
+
+  <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-serifDisplay font-bold text-base text-goldLight">Cupos máximos</h2>
+      <button onclick="toggleSection('caps-body', this)" type="button" class="text-xs text-parchment/70 hover:text-goldLight cursor-pointer">Expandir</button>
+    </div>
+    <div id="caps-body" class="hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-[#100c0a] border border-rose-300/20 p-3 space-y-2">
+          <h3 class="text-xs uppercase font-semibold text-rose-200">Crear puesto del campus</h3>
+          <input id="new-puesto-label" type="text" placeholder="Nombre (ej. Entrenador)" class="w-full rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment" />
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] text-parchment/60">Cupos</label>
+            <input id="new-puesto-cap" type="number" min="1" max="99" value="1" class="w-16 rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment text-center" />
+            <label class="flex items-center gap-1.5 text-[11px] text-parchment/60 cursor-pointer ml-auto">
+              <input id="new-puesto-materia" type="checkbox" class="accent-gold" /> Lleva materia
+            </label>
+          </div>
+          <button onclick="addPuesto()" type="button" class="w-full py-1.5 rounded-lg bg-burgundy text-parchment text-xs font-semibold border border-gold/30 cursor-pointer">Agregar puesto</button>
+        </div>
+
+        <div class="rounded-xl bg-[#100c0a] border border-emerald-300/20 p-3 space-y-2">
+          <h3 class="text-xs uppercase font-semibold text-emerald-200">Crear club o equipo</h3>
+          <input id="new-club-label" type="text" placeholder="Nombre (ej. Club de Ajedrez)" class="w-full rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment" />
+          <input id="new-club-lider" type="text" placeholder="Rol del líder (ej. Capitán, Director/a)" class="w-full rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment" />
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] text-parchment/60">Líder</label>
+            <input id="new-club-capl" type="number" min="1" max="99" value="1" class="w-14 rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment text-center" />
+            <label class="text-[11px] text-parchment/60 ml-2">Miembros</label>
+            <input id="new-club-capm" type="number" min="0" max="99" value="5" class="w-14 rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-xs text-parchment text-center" />
+          </div>
+          <button onclick="addClub()" type="button" class="w-full py-1.5 rounded-lg bg-forest text-parchment text-xs font-semibold border border-emerald-400/30 cursor-pointer">Agregar club</button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <p class="text-xs text-parchment/55">Usá <strong class="text-parchment/80">−</strong> y <strong class="text-parchment/80">+</strong> o escribí el número: se guarda solo y actualiza las pills, el bloqueo y la Lista de Cupos.</p>
+        <div id="caps-editor" class="space-y-4"></div>
+      </div>
+
+      <div class="flex flex-wrap gap-4 pt-1">
+        <button onclick="restoreDefaultCaps()" type="button" class="text-xs text-rose-300 hover:text-rose-200 cursor-pointer">Restaurar cupos originales</button>
+        <button onclick="resetAllGroups()" type="button" class="text-xs text-rose-300 hover:text-rose-200 cursor-pointer">Borrar los puestos y clubes que creé</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div class="xl:col-span-4 space-y-5">
+
+      <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serifDisplay font-bold text-base text-goldLight">Lector de Fichas</h2>
+          <button onclick="toggleSection('ficha-body', this)" type="button" class="text-xs text-parchment/70 hover:text-goldLight cursor-pointer">Minimizar</button>
+        </div>
+        <div id="ficha-body" class="space-y-3">
+          <textarea id="raw-ficha" rows="5" oninput="livePreview()" placeholder="Pegá acá la ficha completa..." class="w-full rounded-xl bg-[#100c0a] border border-gold/25 p-3 text-xs text-parchment"></textarea>
+          <div class="flex gap-2">
+            <button onclick="parseFicha(false)" type="button" class="flex-1 py-2 rounded-xl bg-[#241d19] text-parchment text-xs font-semibold border border-gold/30 cursor-pointer">Analizar y llenar</button>
+            <button onclick="parseFicha(true)" type="button" class="flex-1 py-2 rounded-xl bg-burgundy text-parchment text-xs font-semibold border border-gold/30 cursor-pointer">Agregar directo</button>
+          </div>
+          <div id="ficha-preview" class="hidden rounded-xl bg-[#100c0a] border border-gold/25 p-3 text-xs"></div>
+        </div>
+      </section>
+
+      <section class="rounded-2xl bg-[#161210] border border-gold/25 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serifDisplay font-bold text-base text-goldLight">Nuevo / Editar</h2>
+          <div class="flex items-center gap-2">
+            <button id="cancel-edit-btn" onclick="resetForm()" type="button" class="hidden text-xs text-rose-300 cursor-pointer">Cancelar</button>
+            <button onclick="toggleSection('form-body', this)" type="button" class="text-xs text-parchment/70 hover:text-goldLight cursor-pointer">Minimizar</button>
+          </div>
+        </div>
+        <div id="form-body">
+          <form id="char-form" onsubmit="handleFormSubmit(event)" class="space-y-3">
+            <input type="hidden" id="edit-id" />
+            <input id="input-name" type="text" required placeholder="Personaje *" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+            <input id="input-aliases" type="text" placeholder="Alias separados por coma (Kurt, Mick, Yuki)" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="input-fandom" type="text" required placeholder="Fandom *" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+              <input id="input-owner" type="text" placeholder="@Dueño" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+            </div>
+            <select id="input-status" class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment">
+              <option value="Ocupado">Ocupado</option><option value="Reservado">Reservado</option>
+            </select>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs uppercase tracking-wider text-goldLight/80">Cupos asignados</span>
+                <button type="button" onclick="addAssignmentRow()" class="text-xs text-emerald-300 hover:text-emerald-200 cursor-pointer"><i class="fa-solid fa-plus mr-1"></i>Añadir cupo</button>
+              </div>
+              <div id="assignments-wrap" class="space-y-2"></div>
+              <p class="text-[11px] text-parchment/45">Un personaje puede tener varios (ej. Barista + Porrista) y cuenta una sola vez en el total.</p>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-forest text-parchment text-sm font-semibold border border-emerald-400/30 cursor-pointer">Guardar Registro</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <section class="xl:col-span-8 space-y-4">
+      <div class="rounded-2xl bg-[#161210] border border-gold/25 p-4 space-y-3">
+        <div class="flex flex-wrap gap-1.5 bg-[#100c0a] p-1.5 rounded-2xl">
+          <button data-tab="Todos" onclick="setMainTab('Todos')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer bg-burgundy text-parchment">Todos</button>
+          <button data-tab="Adultos" onclick="setMainTab('Adultos')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer text-parchment/75">🏛️ Puestos</button>
+          <button data-tab="Estudiantes" onclick="setMainTab('Estudiantes')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer text-parchment/75">🏆 Clubes</button>
+          <button data-tab="Reservados" onclick="setMainTab('Reservados')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer text-parchment/75">⏳ Reservados</button>
+          <button data-tab="Faltantes" onclick="setMainTab('Faltantes')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer text-parchment/75">⚠️ Faltantes</button>
+          <button data-tab="Libres" onclick="setMainTab('Libres')" type="button" class="tab-btn flex-1 min-w-[96px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer text-parchment/75">🫥 Sin cupo</button>
+        </div>
+        <input id="search-input" oninput="render()" type="text" placeholder="Buscar por personaje, alias, fandom, @dueño, club o materia..." class="w-full rounded-xl bg-[#100c0a] border border-gold/25 px-3 py-2 text-sm text-parchment" />
+        <div class="flex items-center justify-between gap-2">
+          <div id="results-count" class="text-xs text-parchment/55"></div>
+          <button onclick="clearAllFilters()" type="button" class="text-xs text-parchment/50 hover:text-goldLight cursor-pointer">Limpiar filtros</button>
+        </div>
+      </div>
+      <div id="characters-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+  </div>
+</main>
+
+<div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="w-full max-w-2xl rounded-2xl bg-[#161210] border border-gold/35 p-5 space-y-4">
+    <div class="flex justify-between items-center"><h3 id="export-modal-title" class="font-serifDisplay font-bold text-lg text-goldLight">Exportar</h3><button onclick="closeExportModal()" type="button" class="cursor-pointer"><i class="fa-solid fa-xmark"></i></button></div>
+    <textarea id="export-textarea" rows="16" class="w-full rounded-xl bg-[#0e0b09] border border-gold/25 p-3 text-xs font-mono text-parchment/90"></textarea>
+    <div class="flex justify-end gap-2">
+      <button onclick="closeExportModal()" type="button" class="px-4 py-2 rounded-xl bg-[#241d19] text-xs cursor-pointer">Cerrar</button>
+      <button onclick="copyExportText()" type="button" class="px-4 py-2 rounded-xl bg-burgundy text-xs font-semibold cursor-pointer">Copiar texto</button>
+    </div>
+  </div>
+</div>
+
+<div id="dup-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="w-full max-w-md rounded-2xl bg-[#161210] border border-amber-400/40 p-5 space-y-4">
+    <h3 class="font-serifDisplay font-bold text-lg text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Ese personaje ya está</h3>
+    <p id="dup-text" class="text-sm text-parchment/80"></p>
+    <div class="flex flex-col gap-2">
+      <button onclick="resolveDup('merge')" type="button" class="px-4 py-2.5 rounded-xl bg-forest text-sm font-semibold cursor-pointer">Añadir el cupo al existente</button>
+      <button onclick="resolveDup('separate')" type="button" class="px-4 py-2.5 rounded-xl bg-[#241d19] text-sm cursor-pointer">Crear un registro aparte igual</button>
+      <button onclick="resolveDup('cancel')" type="button" class="px-4 py-2 rounded-xl text-xs text-parchment/60 cursor-pointer">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="w-full max-w-md rounded-2xl bg-[#161210] border border-gold/35 p-5 space-y-4">
+    <h3 class="font-serifDisplay font-bold text-lg text-goldLight">Restablecer datos base</h3>
+    <p class="text-sm text-parchment/75">Volverá a la lista inicial guardada en el código y se perderán los cambios locales.</p>
+    <div class="flex justify-end gap-2"><button onclick="closeResetModal()" type="button" class="px-4 py-2 rounded-xl bg-[#241d19] text-xs cursor-pointer">Cancelar</button><button onclick="confirmResetData()" type="button" class="px-4 py-2 rounded-xl bg-rose-800 text-xs font-semibold cursor-pointer">Sí, restablecer</button></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 right-5 z-50 rounded-xl bg-[#1b1512] border border-gold/40 px-4 py-3 text-xs sm:text-sm text-parchment flex items-center gap-2.5 transition-all duration-300 translate-y-4 opacity-0 max-w-[92vw]">
+  <i id="toast-icon" class="fa-solid fa-check-circle text-goldLight text-lg"></i>
+  <span id="toast-msg"></span>
+  <button id="toast-undo" onclick="undoDelete()" type="button" class="hidden underline text-goldLight font-semibold ml-1 cursor-pointer whitespace-nowrap">Deshacer</button>
+</div>
+<script>
+/* ============================================================
+   ROSEWOOD UNIVERSITY — Gestor de Cupos
+   ============================================================ */
+
+const STORAGE_KEY  = 'rosewood_university_v4';
+const CAPS_KEY     = 'rosewood_caps_v2';
+const GROUPS_KEY   = 'rosewood_groups_v1';
+
+/* ---------- Estructura de puestos y clubes ---------- */
+/* Los PUESTOS tienen un solo cupo (sin lider/miembro).
+   Profesores es el unico con materia.                        */
+const BASE_PUESTOS = [
+  { key:'Decano',                label:'Decano',                        cap:1 },
+  { key:'Secretario del Campus', label:'Secretario/a',                  cap:1 },
+  { key:'Consejero',             label:'Consejero',                     cap:1 },
+  { key:'Enfermeros',            label:'Enfermero',                     cap:2 },
+  { key:'Bibliotecario',         label:'Bibliotecario',                 cap:1 },
+  { key:'Conserje',              label:'Conserje',                      cap:2 },
+  { key:'Baristas',              label:'Barista (Cafetería The Brew)',  cap:2 },
+  { key:'Profesores',            label:'Profesores',                    cap:15, materia:true }
+];
+
+/* Los CLUBES tienen líder + miembros */
+const BASE_CLUBES = [
+  { key:'Porristas',           label:'Porristas',           lider:'Capitán',       capL:1, capM:3 },
+  { key:'Fútbol',              label:'Fútbol',              lider:'Co-capitanes',  capL:2, capM:3 },
+  { key:'Fútbol Americano',    label:'Fútbol Americano',    lider:'Capitán',       capL:1, capM:3 },
+  { key:'Tenis',               label:'Club de Tenis',       lider:'Capitana',      capL:1, capM:3 },
+  { key:'Cine',                label:'Club de Cine',        lider:'Director',      capL:1, capM:5 },
+  { key:'Ciencia',             label:'Club de Ciencia',     lider:'Líder',         capL:1, capM:5 },
+  { key:'Periodismo / Gaceta', label:'Periodismo / Gaceta', lider:'Editor/a Jefe', capL:1, capM:5 },
+  { key:'Teatro & Artes',      label:'Teatro & Artes',      lider:'Director/a',    capL:1, capM:5 },
+  { key:'Consejo Estudiantil', label:'Consejo Estudiantil', lider:'Presidente',    capL:1, capM:5 }
+];
+
+/* Puestos y clubes creados por el usuario (se guardan en el navegador) */
+let customPuestos = [];
+let customClubes  = [];
+
+let PUESTOS = [], CLUBES = [], PUESTO_KEYS = [], CLUB_KEYS = [], PUESTO_BY = {}, CLUB_BY = {}, SYN_FLAT = [];
+
+function rebuildGroups(){
+  PUESTOS     = BASE_PUESTOS.concat(customPuestos);
+  CLUBES      = BASE_CLUBES.concat(customClubes);
+  PUESTO_KEYS = PUESTOS.map(p => p.key);
+  CLUB_KEYS   = CLUBES.map(c => c.key);
+  PUESTO_BY   = Object.fromEntries(PUESTOS.map(p => [p.key, p]));
+  CLUB_BY     = Object.fromEntries(CLUBES.map(c => [c.key, c]));
+  SYN_FLAT    = buildSynonyms();
+}
+
+function isCustom(key){
+  return customPuestos.some(p => p.key === key) || customClubes.some(c => c.key === key);
+}
+
+function loadGroups(){
+  customPuestos = []; customClubes = [];
+  try{
+    const raw = localStorage.getItem(GROUPS_KEY);
+    if (raw){
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.puestos)) customPuestos = p.puestos.filter(x => x && x.key && x.label);
+      if (p && Array.isArray(p.clubes))  customClubes  = p.clubes.filter(x => x && x.key && x.label && x.lider);
+    }
+  }catch(e){ console.warn(e); }
+  /* nunca pisar una clave que ya exista de fábrica */
+  const baseKeys = new Set(BASE_PUESTOS.map(p => p.key).concat(BASE_CLUBES.map(c => c.key)));
+  customPuestos = customPuestos.filter(p => !baseKeys.has(p.key));
+  customClubes  = customClubes.filter(c => !baseKeys.has(c.key));
+  rebuildGroups();
+}
+
+function saveGroups(){
+  try{ localStorage.setItem(GROUPS_KEY, JSON.stringify({ puestos:customPuestos, clubes:customClubes })); }
+  catch(e){ console.warn(e); }
+}
+
+function defaultCaps(){
+  const c = {};
+  PUESTOS.forEach(p => { c[p.key] = p.cap; });
+  CLUBES.forEach(k => { c[k.key + '|lider'] = k.capL; c[k.key + '|miembro'] = k.capM; });
+  return c;
+}
+
+/* Agrega al vuelo los cupos de un grupo nuevo sin tocar los demás */
+function ensureCaps(){
+  let changed = false;
+  PUESTOS.forEach(p => { if (!Number.isFinite(caps[p.key])){ caps[p.key] = p.cap; changed = true; } });
+  CLUBES.forEach(c => {
+    if (!Number.isFinite(caps[c.key + '|lider'])){   caps[c.key + '|lider']   = c.capL; changed = true; }
+    if (!Number.isFinite(caps[c.key + '|miembro'])){ caps[c.key + '|miembro'] = c.capM; changed = true; }
+  });
+  if (changed) saveCaps();
+}
+
+function isPuesto(key){ return Object.prototype.hasOwnProperty.call(PUESTO_BY, key); }
+function isClub(key){ return Object.prototype.hasOwnProperty.call(CLUB_BY, key); }
+function groupLabel(key){
+  if (isPuesto(key)) return PUESTO_BY[key].label;
+  if (isClub(key))   return CLUB_BY[key].label;
+  return key;
+}
+
+/* ---------- Sinonimos para el lector de fichas ----------
+   Se ordenan por longitud para que "Futbol Americano" gane sobre "Futbol". */
+const GROUP_SYNONYMS = [
+  ['Fútbol Americano', ['futbol americano','football americano','americano','futbol amer','nfl','tochito']],
+  ['Fútbol',           ['futbol','soccer','balompie','futbol soccer']],
+  ['Porristas',        ['porristas','porrista','porra','animadora','animadoras','cheerleader','cheerleaders','cheer']],
+  ['Tenis',            ['club de tenis','tenis','tennis']],
+  ['Cine',             ['club de cine','cine','film','cinematografia','audiovisual']],
+  ['Ciencia',          ['club de ciencia','ciencia','ciencias','science','laboratorio']],
+  ['Periodismo / Gaceta', ['periodismo / gaceta','periodismo','gaceta','periodico','prensa','diario','redaccion']],
+  ['Teatro & Artes',   ['teatro & artes','teatro y artes','teatro','artes','drama','arte']],
+  ['Consejo Estudiantil', ['consejo estudiantil','consejo','estudiantil','student council']],
+  ['Profesores',       ['profesores','profesor','profesora','profe','maestro','maestra','maestros','maestras','docente','docentes','teacher','catedratico']],
+  ['Enfermeros',       ['enfermeros','enfermero','enfermera','enfermeras','enfermeria','nurse','medico','doctora','doctor']],
+  ['Baristas',         ['baristas','barista','cafeteria','the brew','cafe','barman']],
+  ['Conserje',         ['conserje','conserjeria','intendente','janitor','limpieza']],
+  ['Bibliotecario',    ['bibliotecario','bibliotecaria','biblioteca','librarian']],
+  ['Decano',           ['decano','decana','director general','rector','rectora']],
+  ['Secretario del Campus', ['secretario del campus','secretario','secretaria','secretario/a','secretariado']],
+  ['Consejero',        ['consejero','consejera','orientador','orientadora','psicologo','psicologa','tutor']]
+];
+
+/* Palabras que indican que la persona es lider del club */
+const LEADER_WORDS = ['capitan','capitana','co-capitan','cocapitan','co capitan','co-capitanes','cocapitanes',
+  'director','directora','director/a','lider','leader','presidente','presidenta','editor','editora','editor/a',
+  'editor jefe','editora jefe','editor/a jefe','jefe','jefa','prefecto'];
+
+/* ---------- Texto de las listas ---------- */
+const L_HEAD = [
+  'ᅟ ㅤׂㅤ⏜͡︵ㅤִㅤ 🏛️ ㅤִㅤ︵͡⏜ ㅤׂㅤ',
+  '🗝️ ꯭፝ 𝗖𝗨𝗣𝗢𝗦 . 𝓞 𝗖𝗨𝗣𝗔𝗗𝗢𝗦',
+  '— 𝚁𝚘𝚜𝚎𝚠𝚘𝚘𝚍 𝚄𝚗𝚒𝚟𝚎𝚛𝚜𝚒𝚝𝚢',
+  '업! 㠳 ▫️ ꯭࣭ׄ ᮓ꯭ׅ𝗟꯭𝗜꯭𝗦꯭𝗧꯭𝗔꯭ `⾦ࣶ͟͞_'
+].join('\n');
+
+const L_CAMPUS = ['\\_ 𓇿 💼  𓈒𓈒𓈒','𝖯𝗎𝖾𝗌𝗍𝗈𝗌 𝖽𝖾𝗅 𝖢𝖺𝗆𝗉𝗎𝗌','￣￣￣￣￣￣＼   '].join('\n');
+const L_CLUBS  = ['\\_ 𓇿 🏆  𓈒𓈒𓈒','𝖢𝗅𝗎𝖻𝖾𝗌 & 𝖤𝗊𝗎𝗂𝗉𝗈𝗌','￣￣￣￣￣￣＼   '].join('\n');
+const L_NOTE   = [' 〔 📌 〕 𝗡𝗢𝗧𝗔 ᮫ 𑁭',
+  '〔 Si tienes otra idea de club o puesto, debes pedirlo dentro del rol al consejo estudiantil. 〕'].join('\n');
+const L_RESERVED = ' 〔  ⏳  〕 𝗥𝗘𝗦𝗘𝗥𝗩𝗔𝗗𝗢𝗦 ᮫ 𑁭';
+const ROW = '⋮ ⌗ ┆ ';
+
+/* Convierte a Mathematical Sans-Serif Bold conservando tildes y la ñ */
+function toBold(str){
+  let out = '';
+  for (const ch of String(str).normalize('NFD')){
+    const c = ch.codePointAt(0);
+    if (c >= 65 && c <= 90)       out += String.fromCodePoint(0x1D5D4 + (c - 65));
+    else if (c >= 97 && c <= 122) out += String.fromCodePoint(0x1D5EE + (c - 97));
+    else if (c >= 48 && c <= 57)  out += String.fromCodePoint(0x1D7EC + (c - 48));
+    else out += ch;
+  }
+  return out;
+}
+
+/* ---------- Estado ---------- */
+let characters = [];
+let caps = {};
+let lastDeleted = null;
+let currentMainTab = 'Todos';
+let currentGroupFilter = '';
+let toastTimer = null;
+let pendingSubmit = null;
+
+/* ---------- Utilidades ---------- */
+function escapeHtml(str){
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function attrSafe(str){ return escapeHtml(str).replace(/\n/g,' '); }
+
+/* Mayuscula inicial en cada palabra, sin tocar el resto (respeta JD, SirCutieYuki, 1x1x1x1) */
+function capitalizeName(str){
+  return String(str ?? '').trim().replace(/\s+/g,' ')
+    .split(' ')
+    .map(w => w ? w.charAt(0).toLocaleUpperCase('es') + w.slice(1) : w)
+    .join(' ');
+}
+
+function normalizeOwner(owner){
+  const t = String(owner ?? '').trim();
+  if (!t || t === '@') return '@??';
+  return t.startsWith('@') ? t : '@' + t;
+}
+
+/* Normaliza SOLO para comparar. La ñ y las tildes se conservan en pantalla. */
+function norm(str){
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g,'')   // quita tildes para comparar
+    .replace(/\u0303/g,'')
+    .toLowerCase()
+    .replace(/ñ/g,'n')
+    .replace(/[^a-z0-9\s/&.+-]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+
+/* Limpia los adornos de las fichas pero NO toca letras acentuadas ni la ñ */
+function cleanLine(line){
+  return String(line ?? '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2190}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F000}-\u{1F2FF}]/gu,' ')
+    .replace(/[\u200B-\u200D\uFEFF\u3164\u115F\u1160\u2060\u2800\u17B4\u17B5]/g,'')
+    .replace(/[⋮⌗┆│¦•※★☆*+~_>➤➥╰╭╮╯─━═￣﹏＼／𓇿𓈒업㠳▫︵⏜꯭ִׂ࣭፝ׄ͡ᮓׅ⾦᮫ࣶ͟͞𑁭〔〕]+/gu,' ')
+    .replace(/\s+/g,' ')
+    .replace(/^[\s\-–—|:;.,/\\()[\]{}]+/,'')
+    .trim();
+}
+
+/* ---------- Persistencia ---------- */
+function saveData(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(characters)); }catch(e){ console.warn(e); } }
+function saveCaps(){ try{ localStorage.setItem(CAPS_KEY, JSON.stringify(caps)); }catch(e){ console.warn(e); } }
+function loadCaps(){
+  caps = defaultCaps();
+  try{
+    const raw = localStorage.getItem(CAPS_KEY);
+    if (raw){
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') caps = { ...defaultCaps(), ...p };
+    }
+  }catch(e){ console.warn(e); }
+}
+function getCap(key){ const v = caps[key]; return Number.isFinite(v) ? v : 0; }
+
+/* ---------- Migracion / normalizacion de registros ---------- */
+function normalizeRecord(rec){
+  const aliases = Array.isArray(rec.aliases) ? rec.aliases.map(s => String(s).trim()).filter(Boolean) : [];
+  let asignaciones = [];
+
+  if (Array.isArray(rec.asignaciones)){
+    asignaciones = rec.asignaciones.map(a => {
+      const grupo = a.grupo || a.group || '';
+      let rol = a.rol || '';
+      if (isClub(grupo)) rol = (rol === 'lider' || rol === 'miembro') ? rol : (esRolLider(rol) ? 'lider' : 'miembro');
+      else rol = '';
+      return { grupo, rol, materia: a.materia || (wantsMateria(grupo) ? (a.rol && !['lider','miembro'].includes(a.rol) ? a.rol : '') : '') };
+    }).filter(a => a.grupo && (isPuesto(a.grupo) || isClub(a.grupo)));
+  } else if (rec.puestoClub && rec.puestoClub !== 'Sin asignar'){
+    /* formato viejo: puestoClub + rolEnGrupo */
+    const g = matchGroup(rec.puestoClub).group;
+    if (isPuesto(g) || isClub(g)){
+      asignaciones = [{
+        grupo: g,
+        rol: isClub(g) ? (esRolLider(rec.rolEnGrupo) ? 'lider' : 'miembro') : '',
+        materia: wantsMateria(g) ? materiaFromRol(rec.rolEnGrupo) : ''
+      }];
+    }
+  }
+
+  /* dedupe de asignaciones identicas */
+  const seen = new Set();
+  asignaciones = asignaciones.filter(a => {
+    const k = a.grupo + '|' + a.rol;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
+  });
+
+  return {
+    id: String(rec.id || Date.now().toString(36) + Math.random().toString(36).slice(2,7)),
+    name: capitalizeName(rec.name || ''),
+    fandom: String(rec.fandom || '').trim(),
+    owner: normalizeOwner(rec.owner),
+    status: rec.status === 'Reservado' ? 'Reservado' : 'Ocupado',
+    aliases,
+    asignaciones
+  };
+}
+
+function wantsMateria(key){ return isPuesto(key) && !!PUESTO_BY[key].materia; }
+
+function esRolLider(rol){
+  const r = norm(rol);
+  if (!r) return false;
+  return LEADER_WORDS.some(w => r.includes(norm(w)));
+}
+function materiaFromRol(rol){
+  const r = norm(rol);
+  if (!r) return '';
+  if (['profesor','profesora','profesores','maestro','maestra','docente'].includes(r)) return '';
+  return String(rol).trim();
+}
+
+/* ---------- Reconocimiento de grupo (largo primero) ---------- */
+function buildSynonyms(){
+  const list = [];
+  GROUP_SYNONYMS.forEach(([key, syns]) => syns.forEach(s => list.push({ key, syn: norm(s) })));
+  PUESTO_KEYS.concat(CLUB_KEYS).forEach(k => list.push({ key:k, syn: norm(k) }));
+  CLUBES.forEach(c => list.push({ key:c.key, syn: norm(c.label) }));
+  PUESTOS.forEach(p => list.push({ key:p.key, syn: norm(p.label) }));
+  /* clave: ordenar por longitud DESC para que "futbol americano" gane sobre "futbol" */
+  return list.filter(x => x.syn).sort((a,b) => b.syn.length - a.syn.length);
+}
+
+function matchGroup(value){
+  const raw = String(value ?? '').trim();
+  const n = norm(raw);
+  if (!n || ['ninguno','ninguna','n/a','na','no','sin asignar','-','--'].includes(n)){
+    return { group:'', leader:false };
+  }
+  for (const { key, syn } of SYN_FLAT){
+    if (n === syn || n.includes(syn)) return { group:key, leader: esRolLider(raw) };
+  }
+  return { group:'', leader:false, raw };
+}
+
+/* ---------- Conteo de cupos ---------- */
+function countUse(){
+  const used = {};
+  characters.filter(c => c.status === 'Ocupado').forEach(c => {
+    (c.asignaciones || []).forEach(a => {
+      const k = isClub(a.grupo) ? a.grupo + '|' + (a.rol === 'lider' ? 'lider' : 'miembro') : a.grupo;
+      used[k] = (used[k] || 0) + 1;
+    });
+  });
+  return used;
+}
+function slotLabel(key){
+  const used = countUse();
+  return (used[key] || 0) + '/' + getCap(key);
+}
+
+/* ---------- Datos iniciales (Sonic ya unificado: Barista + Porrista) ---------- */
+const INITIAL_DATA = [
+  { id:'1',  name:'Yellow',       fandom:'Deltarune',            owner:'@Aspen',          status:'Ocupado', asignaciones:[{grupo:'Decano'}] },
+  { id:'2',  name:'Artem Wing',   fandom:'Tears of Themis',      owner:'@Zenk',           status:'Ocupado', asignaciones:[{grupo:'Secretario del Campus'}] },
+  { id:'3',  name:'Kurt',         fandom:'OC',                   owner:'@??',             status:'Ocupado', asignaciones:[{grupo:'Consejero'}] },
+  { id:'4',  name:'Axle',         fandom:'JumpCut',              owner:'@Kraken / CST',   status:'Ocupado', asignaciones:[{grupo:'Conserje'}] },
+  { id:'5',  name:'Sonic',        fandom:'Sonic',                owner:'@Yellow',         status:'Ocupado', asignaciones:[{grupo:'Baristas'},{grupo:'Porristas',rol:'miembro'}] },
+  { id:'6',  name:'JD',           fandom:'Heathers',             owner:'@Ollie',          status:'Ocupado', asignaciones:[{grupo:'Baristas'}] },
+  { id:'7',  name:'Persephone',   fandom:'Lore Olympus',         owner:'@Perse',          status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:''}] },
+  { id:'8',  name:'Blue',         fandom:'Deltarune',            owner:'@goop',           status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:''}] },
+  { id:'9',  name:'Mr. Puzzles',  fandom:'Villains',             owner:'@Miko',           status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:''}] },
+  { id:'10', name:'Zero Calcare', fandom:'Zerocalcare',          owner:'@Tlacuache',      status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:''}] },
+  { id:'11', name:'Tenna',        fandom:'Deltarune',            owner:'@Oak',            status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:''}] },
+  { id:'12', name:'Mr. Wpnz',     fandom:'Calling All Villains', owner:'@Avión',          status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:'Ed. Física'}] },
+  { id:'13', name:'Odysseus',     fandom:'Epic',                 owner:'@Jazz',           status:'Ocupado', asignaciones:[{grupo:'Profesores',materia:'Geografía y Arquería'}] },
+  { id:'14', name:'Mizuki',       fandom:'Overwatch',            owner:'@Vessel',         status:'Ocupado', asignaciones:[{grupo:'Enfermeros'}] },
+
+  { id:'15', name:'Rubius',       fandom:'Cubito',               owner:'@Perse',          status:'Ocupado', asignaciones:[{grupo:'Porristas',rol:'lider'}] },
+  { id:'17', name:'Mick',         fandom:'OC',                   owner:'@??',             status:'Ocupado', asignaciones:[{grupo:'Porristas',rol:'miembro'}] },
+  { id:'18', name:'Matt',         fandom:'Eddsworld',            owner:'@Kraken / CST',   status:'Ocupado', asignaciones:[{grupo:'Porristas',rol:'miembro'}] },
+  { id:'19', name:'Dream',        fandom:'Cubito',               owner:'@Jazz',           status:'Ocupado', asignaciones:[{grupo:'Fútbol',rol:'lider'}] },
+  { id:'20', name:'Spreen',       fandom:'Cubito',               owner:'@Ollie',          status:'Ocupado', asignaciones:[{grupo:'Fútbol',rol:'lider'}] },
+  { id:'21', name:'Farfadox',     fandom:'Cubito',               owner:'@Abby',           status:'Ocupado', asignaciones:[{grupo:'Fútbol',rol:'miembro'}] },
+  { id:'22', name:'Nando San Juan', fandom:'Las Leyendas',       owner:'@Jazz',           status:'Ocupado', asignaciones:[{grupo:'Fútbol',rol:'miembro'}] },
+  { id:'23', name:'Scout',        fandom:'TF2',                  owner:'@Tyler',          status:'Ocupado', asignaciones:[{grupo:'Fútbol Americano',rol:'miembro'}] },
+  { id:'24', name:'Arataki Itto',  fandom:'Genshin',             owner:'@Bàntik',         status:'Ocupado', asignaciones:[{grupo:'Fútbol Americano',rol:'miembro'}] },
+  { id:'25', name:'Penny',        fandom:'JumpCut',              owner:'@Kraken / CST',   status:'Ocupado', asignaciones:[{grupo:'Tenis',rol:'lider'}] },
+  { id:'26', name:'Teodora Villavicencio', fandom:'Las Leyendas', owner:'@Vessel',        status:'Ocupado', asignaciones:[{grupo:'Tenis',rol:'miembro'}] },
+  { id:'27', name:'Two Time',     fandom:'Forsaken',             owner:'@Pollito',        status:'Ocupado', asignaciones:[{grupo:'Tenis',rol:'miembro'}] },
+  { id:'28', name:'Ryan Patel',   fandom:'JumpCut',              owner:'@Yaddan / Callie', status:'Ocupado', asignaciones:[{grupo:'Cine',rol:'lider'}] },
+  { id:'29', name:'Trevor Carmichael', fandom:'JumpCut',         owner:'@Yaddan / Callie', status:'Ocupado', asignaciones:[{grupo:'Cine',rol:'miembro'}] },
+  { id:'30', name:'Jasper Fischer', fandom:'JumpCut',            owner:'@Yaddan / Callie', status:'Ocupado', asignaciones:[{grupo:'Cine',rol:'miembro'}] },
+  { id:'31', name:'Pink',         fandom:'Deltarune',            owner:'@Miko',           status:'Ocupado', asignaciones:[{grupo:'Cine',rol:'miembro'}] },
+  { id:'32', name:'Ashton Trueman', fandom:'JumpCut',            owner:'@Wilx',           status:'Ocupado', asignaciones:[{grupo:'Cine',rol:'miembro'}] },
+  { id:'33', name:'Tony Stark',   fandom:'Marvel',               owner:'@Abby',           status:'Ocupado', asignaciones:[{grupo:'Ciencia',rol:'lider'}] },
+  { id:'34', name:'Silver',       fandom:'Sonic',                owner:'@Yellow',         status:'Ocupado', asignaciones:[{grupo:'Ciencia',rol:'miembro'}] },
+  { id:'35', name:'Yakko Warner', fandom:'MOTM',                 owner:'@Wilx',           status:'Ocupado', asignaciones:[{grupo:'Ciencia',rol:'miembro'}] },
+  { id:'36', name:'Fyodora',      fandom:'BSD',                  owner:'@latte',          status:'Ocupado', asignaciones:[{grupo:'Ciencia',rol:'miembro'}] },
+  { id:'37', name:'Dr. Flug / Kenning Flugslys', fandom:'Villanos', owner:'@Avión',       status:'Ocupado', asignaciones:[{grupo:'Ciencia',rol:'miembro'}], aliases:['Kenning Flugslys'] },
+  { id:'38', name:'Lost Silver',  fandom:'Pokepasta',            owner:'@Tlacuache',      status:'Ocupado', asignaciones:[{grupo:'Periodismo / Gaceta',rol:'miembro'}] },
+  { id:'39', name:'Journeys End', fandom:'Creepypasta',          owner:'@Wilx',           status:'Ocupado', asignaciones:[{grupo:'Periodismo / Gaceta',rol:'miembro'}] },
+  { id:'40', name:'Stephen Strange', fandom:'Marvel',            owner:'@Wisteria',       status:'Ocupado', asignaciones:[{grupo:'Periodismo / Gaceta',rol:'miembro'}] },
+  { id:'41', name:'Wilbur',       fandom:'Cubito',               owner:'@Maru',           status:'Ocupado', asignaciones:[{grupo:'Teatro & Artes',rol:'lider'}] },
+  { id:'42', name:'Tommyinnit',   fandom:'Cubito',               owner:'@Norman',         status:'Ocupado', asignaciones:[{grupo:'Teatro & Artes',rol:'miembro'}] },
+  { id:'43', name:'Till',         fandom:'Alien Stage',          owner:'@Morby',          status:'Ocupado', asignaciones:[{grupo:'Teatro & Artes',rol:'miembro'}] },
+  { id:'44', name:'Brendan',      fandom:'Pokémon',              owner:'@Wilx',           status:'Ocupado', asignaciones:[{grupo:'Teatro & Artes',rol:'miembro'}] },
+  { id:'45', name:'Loki',         fandom:'Marvel',               owner:'@Ro',             status:'Ocupado', asignaciones:[{grupo:'Teatro & Artes',rol:'miembro'}] },
+  { id:'46', name:'Luzu',         fandom:'Cubito',               owner:'@Ollie',          status:'Ocupado', asignaciones:[{grupo:'Consejo Estudiantil',rol:'lider'}] },
+  { id:'47', name:'SirCutieYuki', fandom:'Cubito',               owner:'@goop',           status:'Ocupado', asignaciones:[{grupo:'Consejo Estudiantil',rol:'miembro'}], aliases:['Yuki'] },
+  { id:'48', name:'Nikolai',      fandom:'OC',                   owner:'@PunkyPache',     status:'Ocupado', asignaciones:[{grupo:'Consejo Estudiantil',rol:'miembro'}] },
+  { id:'49', name:'Noah Sterecra', fandom:'Drama Total',         owner:'@Tlacuache',      status:'Ocupado', asignaciones:[{grupo:'Consejo Estudiantil',rol:'miembro'}] },
+
+  { id:'50', name:'Andrew',   fandom:'Bad Things',  owner:'@goop',       status:'Ocupado', asignaciones:[] },
+  { id:'51', name:'Caín',     fandom:'HH',          owner:'@Avión',      status:'Ocupado', asignaciones:[] },
+  { id:'52', name:'Jane Doe', fandom:'RTC',         owner:'@Bàntik',     status:'Ocupado', asignaciones:[] },
+  { id:'53', name:'Augustine Orlov', fandom:'Cold Front', owner:'@Bàntik', status:'Ocupado', asignaciones:[] },
+  { id:'54', name:'Nightcrawler', fandom:'Marvel',  owner:'@Tyler',      status:'Ocupado', asignaciones:[] },
+  { id:'55', name:'Verónica Sawyer', fandom:'Heathers', owner:'@Pollito', status:'Ocupado', asignaciones:[] },
+  { id:'56', name:'Ivan',     fandom:'Bad Things',  owner:'@Veyy',       status:'Ocupado', asignaciones:[] },
+  { id:'57', name:'Sniper',   fandom:'TF2',         owner:'@Cassey',     status:'Ocupado', asignaciones:[] },
+  { id:'58', name:'Solivan Brugmansia', fandom:'The Kid at the Back', owner:'@??', status:'Ocupado', asignaciones:[] },
+
+  { id:'101', name:'Jae',        fandom:'Avatar SH',   owner:'@Uvita',  status:'Reservado', asignaciones:[] },
+  { id:'102', name:'Noel Gruber', fandom:'RTC',        owner:'@Uvita',  status:'Reservado', asignaciones:[] },
+  { id:'103', name:'Alebrije',   fandom:'Las Leyendas', owner:'@Uvita', status:'Reservado', asignaciones:[] },
+  { id:'104', name:'Evaristo',   fandom:'Las Leyendas', owner:'@Kass',  status:'Reservado', asignaciones:[] },
+  { id:'105', name:'Michael',    fandom:'FNAF',        owner:'@Kass',   status:'Reservado', asignaciones:[] },
+  { id:'106', name:'Domingo',    fandom:'Enjambre',    owner:'@Kass',   status:'Reservado', asignaciones:[] },
+  { id:'107', name:'Builderman', fandom:'Roblox/Forsaken', owner:'@+51 936 827 394', status:'Reservado', asignaciones:[] },
+  { id:'108', name:'Nosferatu',  fandom:'Roblox/Forsaken', owner:'@+51 936 827 394', status:'Reservado', asignaciones:[] },
+  { id:'109', name:'1x1x1x1',    fandom:'Roblox/Forsaken', owner:'@+51 936 827 394', status:'Reservado', asignaciones:[] },
+  { id:'110', name:'Quackity',   fandom:'Cubito',      owner:'@Bloom',  status:'Reservado', asignaciones:[] },
+  { id:'111', name:'Sapnap',     fandom:'Cubito',      owner:'@Bloom',  status:'Reservado', asignaciones:[] },
+  { id:'112', name:'Lolito',     fandom:'Cubito',      owner:'@Wisteria', status:'Reservado', asignaciones:[] },
+  { id:'113', name:'Oda Sakunosuke', fandom:'BSD',     owner:'@Wisteria', status:'Reservado', asignaciones:[] },
+  { id:'114', name:'Chuuya Nakahara', fandom:'BSD',    owner:'@Abby',   status:'Reservado', asignaciones:[] },
+  { id:'115', name:'Alexby11',   fandom:'Cubito',      owner:'@Jazz',   status:'Reservado', asignaciones:[] },
+  { id:'116', name:'Rey',        fandom:'Brawl Stars', owner:'@Ox',     status:'Reservado', asignaciones:[] },
+  { id:'117', name:'Ruby',       fandom:'Brawl Stars', owner:'@Carlisle', status:'Reservado', asignaciones:[] },
+  { id:'118', name:'León Kennedy', fandom:'Resident Evil', owner:'@??', status:'Reservado', asignaciones:[] },
+  { id:'119', name:'Peter Parker', fandom:'Marvel',    owner:'@Newgame', status:'Reservado', asignaciones:[] },
+  { id:'120', name:'Metal Sonic', fandom:'Sonic the Hedgehog', owner:'@Newgame', status:'Reservado', asignaciones:[] },
+  { id:'121', name:'Ivo Robotnik / Eggman', fandom:'Sonic the Hedgehog', owner:'@Newgame', status:'Reservado', asignaciones:[], aliases:['Eggman'] },
+  { id:'122', name:'México',     fandom:'CH',          owner:'@Yiyii',  status:'Reservado', asignaciones:[] },
+  { id:'123', name:'Aspen',      fandom:'Forsaken',    owner:'@Yiyii',  status:'Reservado', asignaciones:[] },
+  { id:'124', name:'Bela Dimitrescu', fandom:'Resident Evil', owner:'@Yiyii', status:'Reservado', asignaciones:[] },
+  { id:'125', name:'Clark Kent', fandom:'DC',          owner:'@Draw',   status:'Reservado', asignaciones:[] },
+  { id:'126', name:'Winnie',     fandom:'Cold Front',  owner:'@Draw',   status:'Reservado', asignaciones:[] },
+  { id:'127', name:'Daemin',     fandom:'Avatar: Seven Havens', owner:'@Draw', status:'Reservado', asignaciones:[] },
+  { id:'128', name:'Marshall Lee', fandom:'Fionna and Cake', owner:'@Nimbus', status:'Reservado', asignaciones:[] },
+  { id:'129', name:'Xochitl Ahuactzin', fandom:'Las Leyendas', owner:'@Nimbus', status:'Reservado', asignaciones:[] },
+  { id:'130', name:'Alejandro "Alex"', fandom:'Nadie nos va a Extrañar', owner:'@Nimbus', status:'Reservado', asignaciones:[], aliases:['Alex'] }
+];
+
+function loadData(){
+  loadGroups();
+  loadCaps();
+  ensureCaps();
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw){
+      const p = JSON.parse(raw);
+      if (Array.isArray(p) && p.length > 0){ characters = p.map(normalizeRecord); return; }
+    }
+  }catch(e){ console.warn(e); }
+  characters = INITIAL_DATA.map(normalizeRecord);
+  saveData();
+}
+
+/* ---------- Toast con Deshacer ---------- */
+function showToast(msg, type = 'success', allowUndo = false){
+  const toast = document.getElementById('toast');
+  const icon  = document.getElementById('toast-icon');
+  const msgEl = document.getElementById('toast-msg');
+  const undo  = document.getElementById('toast-undo');
+  if (!toast || !msgEl) return;
+  msgEl.textContent = msg;
+  if (undo) undo.classList.toggle('hidden', !(allowUndo && lastDeleted));
+  if (icon){
+    icon.className = type === 'info'  ? 'fa-solid fa-circle-info text-goldLight text-lg'
+                   : type === 'error' ? 'fa-solid fa-triangle-exclamation text-amber-300 text-lg'
+                   : 'fa-solid fa-check-circle text-goldLight text-lg';
+  }
+  toast.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    toast.classList.remove('translate-y-4','opacity-0');
+    toast.classList.add('translate-y-0','opacity-100');
+  });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.add('translate-y-4','opacity-0');
+    toast.classList.remove('translate-y-0','opacity-100');
+    setTimeout(() => { toast.classList.add('hidden'); lastDeleted = null; }, 300);
+  }, allowUndo ? 8000 : 3000);
+}
+
+function undoDelete(){
+  if (!lastDeleted) return;
+  const { item, index } = lastDeleted;
+  characters.splice(Math.min(Math.max(index,0), characters.length), 0, item);
+  lastDeleted = null;
+  saveData(); render();
+  showToast('Se restauró a "' + item.name + '".');
+}
+
+function toggleSection(bodyId, btn){
+  const el = document.getElementById(bodyId);
+  if (!el) return;
+  const hidden = el.classList.toggle('hidden');
+  if (btn) btn.textContent = hidden ? 'Expandir' : 'Minimizar';
+}
+
+/* ============================================================
+   FORMULARIO: selector de cupos (grupo + rol + materia)
+   ============================================================ */
+function groupOptionsHtml(selected){
+  const opt = (k, lbl) => '<option value="' + attrSafe(k) + '"' + (k === selected ? ' selected' : '') + '>' + escapeHtml(lbl) + '</option>';
+  return '<option value=""' + (!selected ? ' selected' : '') + '>— Elegir —</option>'
+    + '<optgroup label="🏛️ Puestos del Campus">' + PUESTOS.map(p => opt(p.key, p.label)).join('') + '</optgroup>'
+    + '<optgroup label="🏆 Clubes &amp; Equipos">' + CLUBES.map(c => opt(c.key, c.label)).join('') + '</optgroup>';
+}
+
+let rowSeq = 0;
+function addAssignmentRow(data){
+  const wrap = document.getElementById('assignments-wrap');
+  if (!wrap) return;
+  const id = 'asg-' + (++rowSeq);
+  const d = data || { grupo:'', rol:'miembro', materia:'' };
+  const div = document.createElement('div');
+  div.className = 'rounded-xl bg-[#100c0a] border border-gold/20 p-2.5 space-y-2';
+  div.id = id;
+  div.innerHTML =
+    '<div class="flex gap-2 items-center">' +
+      '<select data-field="grupo" onchange="onGroupChange(\'' + id + '\')" class="flex-1 rounded-lg bg-[#0c0908] border border-gold/25 px-2 py-1.5 text-sm text-parchment">' + groupOptionsHtml(d.grupo) + '</select>' +
+      '<button type="button" onclick="removeAssignmentRow(\'' + id + '\')" class="w-8 h-8 shrink-0 rounded-lg bg-[#1c1714] text-parchment/60 hover:text-rose-300 cursor-pointer" title="Quitar"><i class="fa-solid fa-xmark text-xs"></i></button>' +
+    '</div>' +
+    '<div data-field="extra" class="space-y-2"></div>';
+  wrap.appendChild(div);
+  renderRowExtra(id, d);
+}
+
+function removeAssignmentRow(id){
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function onGroupChange(id){
+  const el = document.getElementById(id);
+  if (!el) return;
+  renderRowExtra(id, { grupo: el.querySelector('[data-field="grupo"]').value, rol:'miembro', materia:'' });
+}
+
+function renderRowExtra(id, d){
+  const el = document.getElementById(id);
+  if (!el) return;
+  const extra = el.querySelector('[data-field="extra"]');
+  const g = d.grupo;
+  if (isClub(g)){
+    const c = CLUB_BY[g];
+    extra.innerHTML =
+      '<select data-field="rol" class="w-full rounded-lg bg-[#0c0908] border border-emerald-300/25 px-2 py-1.5 text-xs text-emerald-100">' +
+        '<option value="lider"' + (d.rol === 'lider' ? ' selected' : '') + '>' + escapeHtml(c.lider) + ' — ' + slotLabel(g + '|lider') + '</option>' +
+        '<option value="miembro"' + (d.rol !== 'lider' ? ' selected' : '') + '>Miembro — ' + slotLabel(g + '|miembro') + '</option>' +
+      '</select>';
+  } else if (isPuesto(g) && PUESTO_BY[g].materia){
+    const br = materiaBreakdown(g);
+    const tomadas = br.tomadas.length
+      ? '<div class="text-[10px] text-amber-200/70 px-1 leading-snug">Ya tomadas: ' + escapeHtml(br.tomadas.join(', ')) + '</div>'
+      : '';
+    extra.innerHTML =
+      '<input data-field="materia" type="text" value="' + attrSafe(d.materia || '') + '" placeholder="Materia (ej. Ed. Física)" class="w-full rounded-lg bg-[#0c0908] border border-rose-300/25 px-2 py-1.5 text-xs text-rose-100" />' +
+      '<div class="text-[10px] text-parchment/40 px-1">' + escapeHtml(PUESTO_BY[g].label) + ': ' + slotLabel(g) + '</div>' + tomadas;
+  } else if (isPuesto(g)){
+    extra.innerHTML = '<div class="text-[10px] text-parchment/40 px-1">' + escapeHtml(PUESTO_BY[g].label) + ': ' + slotLabel(g) + ' · cupo único, sin rol</div>';
+  } else {
+    extra.innerHTML = '';
+  }
+}
+
+function readAssignments(){
+  const rows = Array.from(document.querySelectorAll('#assignments-wrap > div'));
+  const out = [];
+  rows.forEach(r => {
+    const grupo = r.querySelector('[data-field="grupo"]').value;
+    if (!grupo) return;
+    const rolEl = r.querySelector('[data-field="rol"]');
+    const matEl = r.querySelector('[data-field="materia"]');
+    out.push({
+      grupo,
+      rol: isClub(grupo) ? (rolEl ? rolEl.value : 'miembro') : '',
+      materia: (isPuesto(grupo) && PUESTO_BY[grupo].materia) ? (matEl ? matEl.value.trim() : '') : ''
+    });
+  });
+  const seen = new Set();
+  return out.filter(a => { const k = a.grupo + '|' + a.rol; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+function fillForm(data){
+  document.getElementById('input-name').value    = data.name || '';
+  document.getElementById('input-aliases').value = (data.aliases || []).join(', ');
+  document.getElementById('input-fandom').value  = data.fandom || '';
+  document.getElementById('input-owner').value   = data.owner ? normalizeOwner(data.owner) : '';
+  document.getElementById('input-status').value  = data.status === 'Reservado' ? 'Reservado' : 'Ocupado';
+  const wrap = document.getElementById('assignments-wrap');
+  wrap.innerHTML = '';
+  const asg = (data.asignaciones || []).filter(a => a.grupo);
+  if (asg.length === 0) addAssignmentRow();
+  else asg.forEach(a => addAssignmentRow(a));
+  const body = document.getElementById('form-body');
+  if (body && body.classList.contains('hidden')) body.classList.remove('hidden');
+}
+
+function resetForm(){
+  document.getElementById('char-form').reset();
+  document.getElementById('edit-id').value = '';
+  document.getElementById('assignments-wrap').innerHTML = '';
+  addAssignmentRow();
+  document.getElementById('cancel-edit-btn').classList.add('hidden');
+}
+
+/* ============================================================
+   LECTOR DE FICHAS
+   ============================================================ */
+function findDuplicate(name, aliases, excludeId){
+  const cands = [name, ...(aliases || [])].map(s => norm(s)).filter(Boolean);
+  if (!cands.length) return null;
+  return characters.find(c => {
+    if (excludeId && c.id === excludeId) return false;
+    const pool = [c.name, ...(c.aliases || [])].map(s => norm(s)).filter(Boolean);
+    return pool.some(p => cands.includes(p));
+  }) || null;
+}
+
+const RE = {
+  nombre:  /^(nombre|personaje|pj|name|nombre del personaje)\s*[:\-–—]?\s*(.*)$/i,
+  alias:   /^(alias|apodo|apodos|aka|sobrenombre)\s*[:\-–—]\s*(.*)$/i,
+  fandom:  /^(fandom|origen|serie|universo|juego|source|procedencia|media)\s*[:\-–—]\s*(.*)$/i,
+  grupo:   /^(club(?:\s*\([^)]*\))?|clubes|puesto(?:\s*campus)?|puesto\s*del\s*campus|equipo|taller|actividad|area|área)\s*[:\-–—]\s*(.*)$/i,
+  rol:     /^(materia\s*o\s*puesto\s*adm\.?|materia\s*\/\s*puesto|puesto\s*adm\.?|materia|asignatura|rol|rol\s*en\s*el?\s*grupo|cargo|rango|posici[oó]n|funci[oó]n)\s*[:\-–—]\s*(.*)$/i,
+  owner:   /^(due[nñ][oa]|duen[oa]|usuario|user|owner|us|admin|jugador|rolero)\s*[:\-–—]\s*(.*)$/i,
+  estado:  /^(estado|status|situaci[oó]n)\s*[:\-–—]\s*(.*)$/i
+};
+
+function extractFicha(raw){
+  const lines = String(raw || '').split(/\r?\n/);
+  let name = '', fandom = '', owner = '', status = 'Ocupado';
+  let aliases = [], grupoTxt = '', rolTxt = '';
+  let expectName = false, expectFandom = false, expectGrupo = false, expectRol = false;
+
+  for (const rawLine of lines){
+    const line = cleanLine(rawLine);
+    if (!line) continue;
+
+    /* valor en el renglon siguiente a la etiqueta (fichas de Jazz) */
+    if (expectName){ name = line; expectName = false; continue; }
+    if (expectFandom){ fandom = line; expectFandom = false; continue; }
+    if (expectGrupo){ grupoTxt = line; expectGrupo = false; continue; }
+    if (expectRol){ rolTxt = line; expectRol = false; continue; }
+
+    let m;
+    if ((m = line.match(RE.nombre))){
+      if (m[2].trim()) name = m[2].trim(); else expectName = true;
+      continue;
+    }
+    if ((m = line.match(RE.alias))){
+      aliases = m[2].split(/[,/;]/).map(s => s.trim()).filter(Boolean);
+      continue;
+    }
+    if ((m = line.match(RE.fandom))){
+      if (m[2].trim()) fandom = m[2].trim(); else expectFandom = true;
+      continue;
+    }
+    if ((m = line.match(RE.grupo))){
+      if (m[2].trim()) grupoTxt = m[2].trim(); else expectGrupo = true;
+      continue;
+    }
+    if ((m = line.match(RE.rol))){
+      if (m[2].trim()) rolTxt = m[2].trim(); else expectRol = true;
+      continue;
+    }
+    if ((m = line.match(RE.owner))){ owner = m[2].trim(); continue; }
+    if ((m = line.match(RE.estado))){ status = /reserv/i.test(m[2]) ? 'Reservado' : 'Ocupado'; continue; }
+
+    if (!owner){
+      const at = line.match(/@([\p{L}\p{N}_.\-+]{2,28})/u);
+      if (at && !/correo|email|mail/i.test(line)) owner = '@' + at[1];
+    }
+  }
+
+  /* Determinar grupo: primero por el campo club/puesto, si no por el rol */
+  let g = matchGroup(grupoTxt);
+  if (!g.group && rolTxt) g = matchGroup(rolTxt);
+  const grupo = g.group;
+
+  /* Rol: lider si el texto lo dice, en cualquiera de los dos campos */
+  const esLider = esRolLider(rolTxt) || esRolLider(grupoTxt) || g.leader;
+
+  const asignaciones = [];
+  if (grupo){
+    asignaciones.push({
+      grupo,
+      rol: isClub(grupo) ? (esLider ? 'lider' : 'miembro') : '',
+      materia: wantsMateria(grupo) ? materiaFromRol(rolTxt) : ''
+    });
+  }
+
+  name = capitalizeName(name);
+  const dup = findDuplicate(name, aliases);
+
+  return {
+    name, fandom, aliases, owner: owner || (dup ? dup.owner : ''),
+    status, asignaciones, grupoTxt, rolTxt, dup,
+    reserva: dup && dup.status === 'Reservado' ? dup : null,
+    desconocido: !grupo && (grupoTxt || rolTxt) ? (grupoTxt || rolTxt) : ''
+  };
+}
+
+function fichaPreviewHtml(d){
+  if (!d || (!d.name && !d.fandom)) return '';
+  const a = d.asignaciones[0];
+  const cupo = a
+    ? (isClub(a.grupo)
+        ? groupLabel(a.grupo) + ' · ' + (a.rol === 'lider' ? CLUB_BY[a.grupo].lider : 'Miembro')
+        : groupLabel(a.grupo) + (a.materia ? ' · ' + a.materia : ''))
+    : 'sin cupo';
+  let warn = '';
+  if (d.reserva)
+    warn += '<div class="mt-1.5 text-emerald-300"><i class="fa-solid fa-circle-check mr-1"></i>Tiene reserva a nombre de ' + escapeHtml(d.reserva.owner) + '; al agregar pasa a Ocupado.</div>';
+  else if (d.dup)
+    warn += '<div class="mt-1.5 text-amber-300 font-medium"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Ya existe "' + escapeHtml(d.dup.name) + '" (' + escapeHtml(d.dup.status) + ').</div>';
+  if (d.asignaciones[0] && wantsMateria(d.asignaciones[0].grupo) && d.asignaciones[0].materia){
+    const otro = materiaRepetida(d.asignaciones[0].grupo, d.asignaciones[0].materia, d.dup ? d.dup.id : null);
+    if (otro) warn += '<div class="mt-1.5 text-amber-300/90"><i class="fa-solid fa-circle-exclamation mr-1"></i>"' + escapeHtml(d.asignaciones[0].materia) + '" ya la daba ' + escapeHtml(otro.name) + '.</div>';
+  }
+  if (d.desconocido)
+    warn += '<div class="mt-1.5 text-amber-300/90"><i class="fa-solid fa-circle-question mr-1"></i>No reconocí el grupo "' + escapeHtml(d.desconocido) + '". Elegilo a mano.</div>';
+  return '<div class="text-parchment/85"><strong>' + escapeHtml(d.name || '—') + '</strong> ('
+    + escapeHtml(d.fandom || '—') + ') · ' + escapeHtml(cupo) + ' · ' + escapeHtml(normalizeOwner(d.owner)) + '</div>' + warn;
+}
+
+function livePreview(){
+  const el = document.getElementById('ficha-preview');
+  const raw = document.getElementById('raw-ficha').value.trim();
+  if (!raw){ el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const html = fichaPreviewHtml(extractFicha(raw));
+  if (!html){ el.classList.add('hidden'); return; }
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+}
+
+function parseFicha(addDirect){
+  const raw = document.getElementById('raw-ficha').value.trim();
+  if (!raw) return showToast('Pegá primero una ficha.', 'info');
+  const d = extractFicha(raw);
+  livePreview();
+
+  if (!addDirect){ fillForm(d); return; }
+
+  if (!d.name || !d.fandom) return showToast('Falta el nombre o el fandom; revisá la ficha.', 'error');
+
+  if (d.reserva){
+    const t = characters.find(c => c.id === d.reserva.id);
+    if (t){
+      t.status = 'Ocupado';
+      if (d.asignaciones.length) t.asignaciones = mergeAsg(t.asignaciones, d.asignaciones);
+      if (d.aliases.length) t.aliases = Array.from(new Set([...(t.aliases||[]), ...d.aliases]));
+      saveData(); render();
+      document.getElementById('raw-ficha').value = ''; livePreview();
+      showToast('"' + t.name + '" pasó de Reservado a Ocupado.');
+      return;
+    }
+  }
+  if (d.dup){
+    pendingSubmit = { entry: buildEntry(d), dupId: d.dup.id, fromFicha: true };
+    openDupModal(d.dup, d.name);
+    return;
+  }
+  commitNew(buildEntry(d), true);
+}
+
+function buildEntry(d){
+  return {
+    name: capitalizeName(d.name),
+    aliases: (d.aliases || []).map(s => capitalizeName(s)).filter(Boolean),
+    fandom: String(d.fandom || '').trim(),
+    owner: normalizeOwner(d.owner),
+    status: d.status === 'Reservado' ? 'Reservado' : 'Ocupado',
+    asignaciones: d.asignaciones || []
+  };
+}
+
+function mergeAsg(oldArr, newArr){
+  const out = (oldArr || []).slice();
+  (newArr || []).forEach(a => {
+    if (!out.some(o => o.grupo === a.grupo && o.rol === a.rol)) out.push(a);
+  });
+  return out;
+}
+
+/* ============================================================
+   GUARDADO, DUPLICADOS Y CUPOS
+   ============================================================ */
+function capExceeded(asignaciones, excludeId){
+  const used = {};
+  characters.filter(c => c.status === 'Ocupado' && c.id !== excludeId).forEach(c => {
+    (c.asignaciones || []).forEach(a => {
+      const k = isClub(a.grupo) ? a.grupo + '|' + (a.rol === 'lider' ? 'lider' : 'miembro') : a.grupo;
+      used[k] = (used[k] || 0) + 1;
+    });
+  });
+  for (const a of asignaciones){
+    const k = isClub(a.grupo) ? a.grupo + '|' + (a.rol === 'lider' ? 'lider' : 'miembro') : a.grupo;
+    const cap = getCap(k);
+    if (cap > 0 && (used[k] || 0) + 1 > cap){
+      const lbl = isClub(a.grupo)
+        ? groupLabel(a.grupo) + ' — ' + (a.rol === 'lider' ? CLUB_BY[a.grupo].lider : 'Miembros')
+        : groupLabel(a.grupo);
+      return lbl + ' está lleno (' + (used[k] || 0) + '/' + cap + ')';
+    }
+    used[k] = (used[k] || 0) + 1;
+  }
+  return null;
+}
+
+function openDupModal(dup, newName){
+  document.getElementById('dup-text').innerHTML =
+    'Ya hay un registro de <strong>' + escapeHtml(dup.name) + '</strong> (' + escapeHtml(dup.fandom)
+    + ') a nombre de ' + escapeHtml(dup.owner) + ', con estado <strong>' + escapeHtml(dup.status) + '</strong>.'
+    + '<br><br>Estás cargando <strong>' + escapeHtml(newName) + '</strong>. ¿Qué hacemos?';
+  document.getElementById('dup-modal').classList.remove('hidden');
+}
+
+function resolveDup(action){
+  document.getElementById('dup-modal').classList.add('hidden');
+  const p = pendingSubmit;
+  pendingSubmit = null;
+  if (!p || action === 'cancel') return;
+
+  if (action === 'merge'){
+    const t = characters.find(c => c.id === p.dupId);
+    if (!t) return;
+    const merged = mergeAsg(t.asignaciones, p.entry.asignaciones);
+    const err = capExceeded(p.entry.asignaciones.filter(a => !t.asignaciones.some(o => o.grupo === a.grupo && o.rol === a.rol)), t.id);
+    if (err) return showToast('No se pudo: ' + err, 'error');
+    t.asignaciones = merged;
+    t.aliases = Array.from(new Set([...(t.aliases||[]), ...p.entry.aliases]));
+    if (t.status === 'Reservado') t.status = 'Ocupado';
+    if (t.owner === '@??' && p.entry.owner !== '@??') t.owner = p.entry.owner;
+    saveData(); resetForm(); render();
+    if (p.fromFicha){ document.getElementById('raw-ficha').value = ''; livePreview(); }
+    showToast('Cupo añadido a "' + t.name + '" sin duplicar.');
+    return;
+  }
+  commitNew(p.entry, p.fromFicha);
+}
+
+/* Devuelve un aviso si alguna materia ya la tiene otro personaje */
+function avisoMateria(asignaciones, excludeId){
+  const avisos = [];
+  (asignaciones||[]).forEach(a => {
+    if (!wantsMateria(a.grupo) || !a.materia) return;
+    const otro = materiaRepetida(a.grupo, a.materia, excludeId);
+    if (otro) avisos.push('Ojo: "' + a.materia + '" ya la daba ' + otro.name + '.');
+  });
+  return avisos.join(' ');
+}
+
+function commitNew(entry, fromFicha){
+  if (entry.status === 'Ocupado'){
+    const err = capExceeded(entry.asignaciones, null);
+    if (err) return showToast('No se pudo agregar: ' + err, 'error');
+  }
+  const aviso = avisoMateria(entry.asignaciones, null);
+  characters.unshift(normalizeRecord({ id: Date.now().toString(36), ...entry }));
+  saveData(); resetForm(); render();
+  if (fromFicha){ document.getElementById('raw-ficha').value = ''; livePreview(); }
+  showToast('"' + entry.name + '" agregado.' + (aviso ? ' ' + aviso : ''), aviso ? 'info' : 'success');
+}
+
+function handleFormSubmit(e){
+  e.preventDefault();
+  const editId = document.getElementById('edit-id').value;
+  const name   = capitalizeName(document.getElementById('input-name').value);
+  const fandom = document.getElementById('input-fandom').value.trim();
+  if (!name || !fandom) return;
+
+  const entry = {
+    name,
+    aliases: document.getElementById('input-aliases').value.split(',').map(s => capitalizeName(s)).filter(Boolean),
+    fandom,
+    owner: normalizeOwner(document.getElementById('input-owner').value),
+    status: document.getElementById('input-status').value,
+    asignaciones: readAssignments()
+  };
+
+  if (editId){
+    const idx = characters.findIndex(c => c.id === editId);
+    if (idx === -1) return;
+    if (entry.status === 'Ocupado'){
+      const err = capExceeded(entry.asignaciones, editId);
+      if (err) return showToast('No se pudo guardar: ' + err, 'error');
+    }
+    characters[idx] = normalizeRecord({ ...characters[idx], ...entry, id: editId });
+    saveData(); resetForm(); render();
+    const rep1 = avisoMateria(entry.asignaciones, editId);
+    showToast('"' + entry.name + '" actualizado.' + (rep1 ? ' ' + rep1 : ''), rep1 ? 'info' : 'success');
+    return;
+  }
+
+  const dup = findDuplicate(entry.name, entry.aliases, null);
+  if (dup){
+    if (dup.status === 'Reservado'){
+      const err = capExceeded(entry.asignaciones, dup.id);
+      if (err) return showToast('No se pudo: ' + err, 'error');
+      dup.status = 'Ocupado';
+      dup.asignaciones = mergeAsg(dup.asignaciones, entry.asignaciones);
+      dup.aliases = Array.from(new Set([...(dup.aliases||[]), ...entry.aliases]));
+      if (entry.owner !== '@??') dup.owner = entry.owner;
+      saveData(); resetForm(); render();
+      showToast('"' + dup.name + '" tenía reserva; pasó a Ocupado.');
+      return;
+    }
+    pendingSubmit = { entry, dupId: dup.id, fromFicha:false };
+    openDupModal(dup, entry.name);
+    return;
+  }
+  commitNew(entry, false);
+}
+
+function editCharacter(id){
+  const c = characters.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('edit-id').value = c.id;
+  fillForm(c);
+  document.getElementById('cancel-edit-btn').classList.remove('hidden');
+  const topEl = document.getElementById('input-name');
+  if (topEl && typeof topEl.scrollIntoView === 'function') topEl.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+function toggleStatus(id){
+  const c = characters.find(x => x.id === id);
+  if (!c) return;
+  if (c.status === 'Reservado'){
+    const err = capExceeded(c.asignaciones, c.id);
+    if (err) return showToast('No se pudo activar: ' + err, 'error');
+  }
+  c.status = c.status === 'Ocupado' ? 'Reservado' : 'Ocupado';
+  saveData(); render();
+  showToast(c.name + ' ahora está ' + c.status + '.');
+}
+
+function deleteCharacter(id){
+  const idx = characters.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  const [removed] = characters.splice(idx, 1);
+  lastDeleted = { item: removed, index: idx };
+  saveData(); render();
+  showToast('"' + removed.name + '" eliminado.', 'info', true);
+}
+
+/* ---------- Editor de cupos ---------- */
+function renderCapsEditor(){
+  const el = document.getElementById('caps-editor');
+  if (!el) return;
+  const used = countUse();
+  const row = (key, label, delKey) => {
+    const u = used[key] || 0, cap = getCap(key);
+    const cls = u > cap ? 'cupo-over' : (u === cap && cap > 0 ? 'cupo-full' : 'cupo-ok');
+    const k = attrSafe(key);
+    return '<div class="flex items-center gap-1.5 text-xs">'
+      + '<span class="flex-1 text-parchment/80 truncate">' + escapeHtml(label) + '</span>'
+      + '<span class="px-1.5 py-0.5 rounded ' + cls + ' text-[10px] font-bold min-w-[22px] text-center">' + u + '</span>'
+      + '<button type="button" onclick="bumpCap(&quot;' + k + '&quot;,-1)" class="w-6 h-6 rounded-md bg-[#1c1714] text-parchment/70 hover:text-rose-300 cursor-pointer" title="Quitar un cupo">−</button>'
+      + '<input type="number" min="0" max="99" value="' + cap + '" onchange="setCap(&quot;' + k + '&quot;, this.value)" class="w-14 rounded-lg bg-[#0c0908] border border-gold/25 px-1 py-1 text-xs text-parchment text-center" />'
+      + '<button type="button" onclick="bumpCap(&quot;' + k + '&quot;,1)" class="w-6 h-6 rounded-md bg-[#1c1714] text-parchment/70 hover:text-emerald-300 cursor-pointer" title="Sumar un cupo">+</button>'
+      + (delKey ? '<button type="button" onclick="deleteGroup(&quot;' + attrSafe(delKey) + '&quot;)" class="w-6 h-6 rounded-md bg-[#2a1a1f] text-rose-300/80 hover:text-rose-200 cursor-pointer" title="Borrar este puesto/club"><i class="fa-solid fa-trash text-[10px]"></i></button>' : '<span class="w-6"></span>')
+      + '</div>';
+  };
+  el.innerHTML =
+    '<div class="space-y-1.5"><h3 class="text-xs uppercase text-rose-200/80 mb-1">🏛️ Puestos del Campus</h3>'
+      + PUESTOS.map(p => row(p.key, p.label + (isCustom(p.key) ? ' ·' : ''), isCustom(p.key) ? p.key : null)).join('')
+      + '</div>'
+    + '<div class="space-y-3"><h3 class="text-xs uppercase text-emerald-200/80 mb-1">🏆 Clubes &amp; Equipos</h3>'
+      + CLUBES.map(c => '<div class="rounded-lg bg-[#100c0a] border border-gold/15 p-2 space-y-1.5">'
+          + '<div class="flex items-center justify-between gap-2">'
+            + '<div class="text-[11px] font-semibold text-goldLight truncate">' + escapeHtml(c.label) + (isCustom(c.key) ? ' <span class="text-parchment/40 font-normal">· creado por vos</span>' : '') + '</div>'
+            + (isCustom(c.key) ? '<button type="button" onclick="deleteGroup(&quot;' + attrSafe(c.key) + '&quot;)" class="w-6 h-6 shrink-0 rounded-md bg-[#2a1a1f] text-rose-300/80 hover:text-rose-200 cursor-pointer" title="Borrar este club"><i class="fa-solid fa-trash text-[10px]"></i></button>' : '')
+          + '</div>'
+          + row(c.key + '|lider', c.lider) + row(c.key + '|miembro', 'Miembros') + '</div>').join('')
+      + '</div>';
+}
+
+function setCap(key, value){
+  const n = parseInt(value, 10);
+  caps[key] = Number.isFinite(n) && n >= 0 ? n : 0;
+  saveCaps(); renderCapsEditor(); renderPills();
+}
+
+/* ---------- Crear y borrar puestos y clubes ---------- */
+function slugKey(label){ return String(label||'').trim().replace(/\s+/g,' '); }
+function keyTaken(key){ return PUESTO_KEYS.includes(key) || CLUB_KEYS.includes(key); }
+
+function addPuesto(){
+  const label = document.getElementById('new-puesto-label').value.trim();
+  const cap   = parseInt(document.getElementById('new-puesto-cap').value, 10);
+  const mat   = document.getElementById('new-puesto-materia').checked;
+  if (!label) return showToast('Ponele un nombre al puesto.', 'error');
+  const key = slugKey(label);
+  if (keyTaken(key)) return showToast('Ya existe un puesto o club con ese nombre.', 'error');
+  customPuestos.push({ key, label, cap: Number.isFinite(cap) && cap > 0 ? cap : 1, materia: mat });
+  saveGroups(); rebuildGroups(); ensureCaps();
+  document.getElementById('new-puesto-label').value = '';
+  document.getElementById('new-puesto-cap').value = '1';
+  document.getElementById('new-puesto-materia').checked = false;
+  refreshGroupSelects(); render();
+  showToast('Puesto "' + label + '" creado.');
+}
+
+function addClub(){
+  const label = document.getElementById('new-club-label').value.trim();
+  const lider = document.getElementById('new-club-lider').value.trim() || 'Líder';
+  const capL  = parseInt(document.getElementById('new-club-capl').value, 10);
+  const capM  = parseInt(document.getElementById('new-club-capm').value, 10);
+  if (!label) return showToast('Ponele un nombre al club.', 'error');
+  const key = slugKey(label);
+  if (keyTaken(key)) return showToast('Ya existe un puesto o club con ese nombre.', 'error');
+  customClubes.push({ key, label, lider,
+    capL: Number.isFinite(capL) && capL > 0 ? capL : 1,
+    capM: Number.isFinite(capM) && capM >= 0 ? capM : 5 });
+  saveGroups(); rebuildGroups(); ensureCaps();
+  document.getElementById('new-club-label').value = '';
+  document.getElementById('new-club-lider').value = '';
+  document.getElementById('new-club-capl').value = '1';
+  document.getElementById('new-club-capm').value = '5';
+  refreshGroupSelects(); render();
+  showToast('Club "' + label + '" creado.');
+}
+
+function deleteGroup(key){
+  if (!isCustom(key)) return showToast('Los puestos y clubes de fábrica no se borran.', 'error');
+  const afectados = characters.filter(c => (c.asignaciones||[]).some(a => a.grupo === key));
+  const msg = afectados.length
+    ? '¿Borrar "' + groupLabel(key) + '" y quitarle el cupo a ' + afectados.length + ' personaje(s)?'
+    : '¿Borrar "' + groupLabel(key) + '"?';
+  if (!window.confirm(msg)) return;
+  characters.forEach(c => { c.asignaciones = (c.asignaciones||[]).filter(a => a.grupo !== key); });
+  customPuestos = customPuestos.filter(p => p.key !== key);
+  customClubes  = customClubes.filter(c => c.key !== key);
+  delete caps[key]; delete caps[key + '|lider']; delete caps[key + '|miembro'];
+  if (currentGroupFilter === key) currentGroupFilter = '';
+  saveGroups(); saveCaps(); saveData(); rebuildGroups();
+  refreshGroupSelects(); render();
+  showToast('"' + key + '" eliminado.', 'info');
+}
+
+/* Redibuja los desplegables del formulario conservando lo ya elegido */
+function refreshGroupSelects(){
+  document.querySelectorAll('#assignments-wrap select[data-field="grupo"]').forEach(sel => {
+    const v = sel.value;
+    sel.innerHTML = groupOptionsHtml(v);
+    if (v) sel.value = v;
+  });
+}
+
+function bumpCap(key, delta){
+  caps[key] = Math.max(0, getCap(key) + delta);
+  saveCaps(); renderCapsEditor(); renderPills();
+}
+
+function restoreDefaultCaps(){
+  caps = defaultCaps();
+  saveCaps(); renderCapsEditor(); renderPills();
+  showToast('Cupos restaurados a los valores originales.');
+}
+
+function resetAllGroups(){
+  if (!window.confirm('Borrar todos los puestos y clubes que creaste y volver a los originales?')) return;
+  const keys = customPuestos.map(p => p.key).concat(customClubes.map(c => c.key));
+  characters.forEach(c => { c.asignaciones = (c.asignaciones||[]).filter(a => !keys.includes(a.grupo)); });
+  customPuestos = []; customClubes = [];
+  currentGroupFilter = '';
+  saveGroups(); saveData(); rebuildGroups();
+  caps = defaultCaps(); saveCaps();
+  refreshGroupSelects(); render();
+  showToast('Volvimos a los puestos y clubes originales.', 'info');
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function hasPuesto(c){ return (c.asignaciones||[]).some(a => isPuesto(a.grupo)); }
+function hasClub(c){ return (c.asignaciones||[]).some(a => isClub(a.grupo)); }
+
+function isMissingData(c){
+  const ownerMissing = !c.owner || c.owner === '@??' || c.owner === '@';
+  const noFandom = !c.fandom;
+  const noGroup = c.status === 'Ocupado' && (c.asignaciones || []).length === 0;
+  const profSinMateria = (c.asignaciones||[]).some(a => a.grupo === 'Profesores' && !a.materia);
+  return ownerMissing || noFandom || noGroup || profSinMateria;
+}
+function missingReasons(c){
+  const r = [];
+  if (!c.owner || c.owner === '@??' || c.owner === '@') r.push('sin dueño');
+  if (!c.fandom) r.push('sin fandom');
+  if (c.status === 'Ocupado' && (c.asignaciones||[]).length === 0) r.push('sin cupo');
+  if ((c.asignaciones||[]).some(a => a.grupo === 'Profesores' && !a.materia)) r.push('profesor sin materia');
+  return r;
+}
+
+function renderPills(){
+  const used = countUse();
+  const pill = (key, label, tab) => {
+    const u = used[key] || 0, cap = getCap(key);
+    const active = currentGroupFilter === key;
+    const full = cap > 0 && u >= cap;
+    const base = active
+      ? 'bg-gold text-ink border-gold font-bold'
+      : (full ? 'bg-[#14100e] text-amber-100/90 border-amber-400/30' : 'bg-[#14100e] text-parchment/80 border-gold/20');
+    const badge = active ? 'bg-ink/25 text-ink' : (u > cap ? 'cupo-over' : (full ? 'cupo-full' : 'cupo-ok'));
+    return '<button type="button" onclick="setGroupFilter(&quot;' + attrSafe(key) + '&quot;,&quot;' + tab + '&quot;)" '
+      + 'class="px-3 py-1.5 rounded-full border text-xs transition inline-flex items-center gap-1.5 cursor-pointer ' + base + '">'
+      + '<span>' + escapeHtml(label) + '</span>'
+      + '<span class="px-1.5 rounded-full text-[10px] font-bold ' + badge + '">' + u + '/' + cap + '</span></button>';
+  };
+  document.getElementById('puestos-pills').innerHTML =
+    PUESTOS.map(p => pill(p.key, p.label, 'Adultos')).join('');
+  document.getElementById('clubes-pills').innerHTML =
+    CLUBES.map(c => {
+      const uL = used[c.key+'|lider'] || 0, uM = used[c.key+'|miembro'] || 0;
+      const capL = getCap(c.key+'|lider'), capM = getCap(c.key+'|miembro');
+      const total = uL + uM, capT = capL + capM;
+      const active = currentGroupFilter === c.key;
+      const full = capT > 0 && total >= capT;
+      const base = active ? 'bg-gold text-ink border-gold font-bold'
+        : (full ? 'bg-[#14100e] text-amber-100/90 border-amber-400/30' : 'bg-[#14100e] text-emerald-100/90 border-emerald-300/25');
+      const badge = active ? 'bg-ink/25 text-ink' : (total > capT ? 'cupo-over' : (full ? 'cupo-full' : 'cupo-ok'));
+      return '<button type="button" onclick="setGroupFilter(&quot;' + attrSafe(c.key) + '&quot;,&quot;Estudiantes&quot;)" '
+        + 'class="px-3 py-1.5 rounded-full border text-xs transition inline-flex items-center gap-1.5 cursor-pointer ' + base + '" '
+        + 'title="' + attrSafe(c.lider + ' ' + uL + '/' + capL + ' · Miembros ' + uM + '/' + capM) + '">'
+        + '<span>' + escapeHtml(c.label) + '</span>'
+        + '<span class="px-1.5 rounded-full text-[10px] font-bold ' + badge + '">' + total + '/' + capT + '</span></button>';
+    }).join('');
+}
+
+function render(){
+  const query = norm(document.getElementById('search-input')?.value || '');
+  const ocupados = characters.filter(c => c.status === 'Ocupado');
+
+  document.getElementById('stat-ocupados').textContent   = ocupados.length;
+  document.getElementById('stat-reservados').textContent = characters.filter(c => c.status === 'Reservado').length;
+  document.getElementById('stat-adultos').textContent     = ocupados.filter(hasPuesto).length;
+  document.getElementById('stat-estudiantes').textContent = ocupados.filter(hasClub).length;
+
+  renderPills();
+  renderCapsEditor();
+
+  const filtered = characters.filter(c => {
+    if (currentMainTab === 'Adultos'     && !(c.status === 'Ocupado' && hasPuesto(c))) return false;
+    if (currentMainTab === 'Estudiantes' && !(c.status === 'Ocupado' && hasClub(c)))   return false;
+    if (currentMainTab === 'Reservados'  && c.status !== 'Reservado') return false;
+    if (currentMainTab === 'Faltantes'   && !isMissingData(c)) return false;
+    if (currentMainTab === 'Libres'      && (c.asignaciones||[]).length > 0) return false;
+    if (currentGroupFilter && !(c.asignaciones||[]).some(a => a.grupo === currentGroupFilter)) return false;
+    if (query){
+      const txt = norm([c.name, (c.aliases||[]).join(' '), c.fandom, c.owner,
+        (c.asignaciones||[]).map(a => groupLabel(a.grupo) + ' ' + (a.materia||'') + ' ' + (a.rol||'')).join(' ')].join(' '));
+      return txt.includes(query);
+    }
+    return true;
+  });
+
+  document.getElementById('results-count').textContent =
+    'Mostrando ' + filtered.length + ' de ' + characters.length + ' registros'
+    + (currentGroupFilter ? ' · filtro: ' + groupLabel(currentGroupFilter) : '');
+
+  document.getElementById('characters-list').innerHTML = filtered.map(c => {
+    const isOc = c.status === 'Ocupado';
+    const badges = (c.asignaciones||[]).map(a => {
+      if (isClub(a.grupo)){
+        const cl = CLUB_BY[a.grupo];
+        return '<span class="px-2 py-0.5 rounded-full bg-[#14281f] text-emerald-100 border border-emerald-400/20">'
+          + escapeHtml(cl.label) + ' · ' + escapeHtml(a.rol === 'lider' ? cl.lider : 'Miembro') + '</span>';
+      }
+      return '<span class="px-2 py-0.5 rounded-full bg-[#2a1a1f] text-rose-100 border border-rose-300/20">'
+        + escapeHtml(groupLabel(a.grupo)) + (a.materia ? ' · ' + escapeHtml(a.materia) : '') + '</span>';
+    }).join('');
+    const sinCupo = (c.asignaciones||[]).length === 0
+      ? '<span class="px-2 py-0.5 rounded-full bg-[#221b17] text-parchment/50">Sin cupo</span>' : '';
+    const alias = (c.aliases && c.aliases.length)
+      ? '<div class="mt-1 text-[11px] text-parchment/55">Alias: ' + escapeHtml(c.aliases.join(', ')) + '</div>' : '';
+    const faltan = missingReasons(c);
+    const warn = faltan.length
+      ? '<div class="mt-1.5 text-[11px] text-amber-300/90"><i class="fa-solid fa-triangle-exclamation mr-1"></i>' + escapeHtml(faltan.join(' · ')) + '</div>' : '';
+    return '<article class="rounded-2xl bg-[#161210] border border-gold/20 p-4 flex flex-col justify-between gap-3">'
+      + '<div><div class="flex items-start justify-between gap-2"><div class="min-w-0">'
+      + '<h3 class="font-serifDisplay font-bold text-base text-parchment break-words">' + escapeHtml(c.name) + '</h3>'
+      + '<p class="text-xs text-goldLight/85 truncate">' + escapeHtml(c.fandom || '—') + '</p>' + alias + '</div>'
+      + '<button type="button" onclick="toggleStatus(&quot;' + attrSafe(c.id) + '&quot;)" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer '
+      + (isOc ? 'bg-forest text-emerald-100' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30') + '">'
+      + (isOc ? '🔑 Ocupado' : '⏳ Reservado') + '</button></div>'
+      + '<div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">' + badges + sinCupo + '</div>'
+      + '<div class="mt-2 text-xs text-parchment/75">' + escapeHtml(normalizeOwner(c.owner)) + '</div>' + warn + '</div>'
+      + '<div class="pt-2 border-t border-gold/10 flex items-center justify-end gap-1">'
+      + '<button type="button" onclick="editCharacter(&quot;' + attrSafe(c.id) + '&quot;)" class="w-7 h-7 rounded-lg bg-[#14100e] text-parchment/70 hover:text-goldLight cursor-pointer" title="Editar"><i class="fa-solid fa-pen text-xs"></i></button>'
+      + '<button type="button" onclick="deleteCharacter(&quot;' + attrSafe(c.id) + '&quot;)" class="w-7 h-7 rounded-lg bg-[#14100e] text-parchment/70 hover:text-rose-200 cursor-pointer" title="Eliminar"><i class="fa-solid fa-trash text-xs"></i></button>'
+      + '</div></article>';
+  }).join('') || '<div class="col-span-full text-center text-sm text-parchment/45 py-10">No hay registros con estos filtros.</div>';
+}
+
+function setMainTab(tab){
+  currentMainTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle('bg-burgundy', active);
+    btn.classList.toggle('text-parchment', active);
+    btn.classList.toggle('text-parchment/75', !active);
+  });
+  render();
+}
+function setGroupFilter(group, tabHint){
+  const turningOff = currentGroupFilter === group;
+  currentGroupFilter = turningOff ? '' : group;
+  if (turningOff) { setMainTab('Todos'); return; }
+  setMainTab(tabHint || 'Todos');
+}
+function clearAllFilters(){
+  currentGroupFilter = '';
+  const s = document.getElementById('search-input');
+  if (s) s.value = '';
+  setMainTab('Todos');
+}
+
+/* ============================================================
+   EXPORTACIONES
+   ============================================================ */
+/* Qué materias ya están tomadas en un puesto con materia (Profesores) */
+function materiaBreakdown(key){
+  const tomadas = [];
+  let sinMateria = 0;
+  characters.filter(c => c.status === 'Ocupado').forEach(c => {
+    (c.asignaciones||[]).forEach(a => {
+      if (a.grupo !== key) return;
+      const m = String(a.materia || '').trim();
+      if (m) tomadas.push(m); else sinMateria++;
+    });
+  });
+  const vistos = new Set();
+  const unicas = [];
+  const repetidas = [];
+  tomadas.forEach(m => {
+    const n = norm(m);
+    if (vistos.has(n)){ if (!repetidas.includes(m)) repetidas.push(m); }
+    else { vistos.add(n); unicas.push(m); }
+  });
+  unicas.sort((a,b) => a.localeCompare(b,'es'));
+  return { tomadas: unicas, sinMateria, repetidas };
+}
+
+/* Esa materia ya la tiene otro? */
+function materiaRepetida(key, materia, excludeId){
+  const m = norm(materia);
+  if (!m) return null;
+  return characters.find(c => c.status === 'Ocupado' && c.id !== excludeId
+    && (c.asignaciones||[]).some(a => a.grupo === key && norm(a.materia) === m)) || null;
+}
+
+function generateCuposText(){
+  const used = countUse();
+  const out = [L_HEAD, '', L_CAMPUS];
+  PUESTOS.forEach(p => {
+    out.push(ROW + p.label + ': ' + (used[p.key] || 0) + '/' + getCap(p.key));
+    if (p.materia){
+      const d = materiaBreakdown(p.key);
+      if (d.tomadas.length) out.push(ROW + '↳ ' + d.tomadas.join(', '));
+      if (d.sinMateria) out.push(ROW + '↳ ' + d.sinMateria + ' sin materia asignada');
+    }
+  });
+  out.push('', '', L_CLUBS, '');
+  CLUBES.forEach(c => {
+    out.push('업! 㠳 ┆ ' + toBold(c.label) + ' ᮫ 𑁭');
+    out.push(ROW + c.lider + ': ' + (used[c.key+'|lider'] || 0) + '/' + getCap(c.key+'|lider'));
+    out.push(ROW + 'Miembros: ' + (used[c.key+'|miembro'] || 0) + '/' + getCap(c.key+'|miembro'));
+    out.push('');
+  });
+  out.push('', L_NOTE);
+  return out.join('\n');
+}
+
+function generateLobbyText(){
+  const oc = characters.filter(c => c.status === 'Ocupado')
+    .map(c => '➥ ' + c.name + ' — (' + (c.fandom || '—') + ')').join('\n');
+  const rs = characters.filter(c => c.status === 'Reservado')
+    .map(c => '➥ ' + c.name + ' — (' + (c.fandom || '—') + ') ┆ ' + normalizeOwner(c.owner)).join('\n');
+  return L_HEAD + '\n\n' + oc + '\n\n' + L_RESERVED + '\n\n' + rs;
+}
+
+function generateGrupoText(){
+  const map = new Map();
+  characters.filter(c => c.status === 'Ocupado').forEach(c => {
+    const o = normalizeOwner(c.owner);
+    if (!map.has(o)) map.set(o, []);
+    map.get(o).push(c.name + ' — (' + (c.fandom || '—') + ')');
+  });
+  const blocks = [];
+  Array.from(map.keys()).sort((a,b) => a.localeCompare(b,'es')).forEach(o => {
+    blocks.push(o + '\n➥ ' + map.get(o).join(', '));
+  });
+  return L_HEAD + '\n\n' + blocks.join('\n\n');
+}
+
+function openExportModal(type){
+  const titles = { cupos:'Lista de Cupos', lobby:'Lista Lobby', grupo:'Lista Grupo (@)' };
+  document.getElementById('export-modal-title').textContent = titles[type] || 'Exportar';
+  document.getElementById('export-textarea').value =
+    type === 'cupos' ? generateCuposText() : type === 'lobby' ? generateLobbyText() : generateGrupoText();
+  document.getElementById('export-modal').classList.remove('hidden');
+}
+function closeExportModal(){ document.getElementById('export-modal').classList.add('hidden'); }
+
+async function copyExportText(){
+  const ta = document.getElementById('export-textarea');
+  try{
+    await navigator.clipboard.writeText(ta.value);
+    showToast('¡Copiado al portapapeles!');
+  }catch(e){
+    ta.focus(); ta.select();
+    const ok = document.execCommand && document.execCommand('copy');
+    showToast(ok ? '¡Copiado al portapapeles!' : 'No pude copiar; seleccioná el texto y usá Ctrl+C.', ok ? 'success' : 'error');
+  }
+}
+
+function exportBackupJson(){
+  const payload = JSON.stringify({ exportedAt:new Date().toISOString(), version:5, characters, caps,
+    grupos:{ puestos:customPuestos, clubes:customClubes } }, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], { type:'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'rosewood_backup_' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Respaldo JSON descargado.');
+}
+
+function importBackupJson(event){
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(String(reader.result || ''));
+      const list = Array.isArray(parsed) ? parsed : parsed && parsed.characters;
+      if (!Array.isArray(list)) return showToast('Archivo JSON inválido.', 'error');
+      if (parsed && parsed.grupos && typeof parsed.grupos === 'object'){
+        const baseKeys = new Set(BASE_PUESTOS.map(p => p.key).concat(BASE_CLUBES.map(c => c.key)));
+        customPuestos = (parsed.grupos.puestos || []).filter(x => x && x.key && x.label && !baseKeys.has(x.key));
+        customClubes  = (parsed.grupos.clubes  || []).filter(x => x && x.key && x.label && x.lider && !baseKeys.has(x.key));
+        saveGroups(); rebuildGroups();
+      }
+      characters = list.map(normalizeRecord);
+      const incoming = (parsed && (parsed.caps || parsed.groupCaps)) || null;
+      if (incoming && typeof incoming === 'object'){ caps = { ...defaultCaps(), ...incoming }; saveCaps(); }
+      ensureCaps(); refreshGroupSelects();
+      saveData(); render();
+      showToast('Se cargaron ' + characters.length + ' registros.');
+    }catch(err){ showToast('No se pudo leer el JSON.', 'error'); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function openResetModal(){ document.getElementById('reset-modal').classList.remove('hidden'); }
+function closeResetModal(){ document.getElementById('reset-modal').classList.add('hidden'); }
+function confirmResetData(){
+  characters = INITIAL_DATA.map(normalizeRecord);
+  saveData(); closeResetModal(); clearAllFilters();
+  showToast('Restablecido a la base inicial.');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ closeExportModal(); closeResetModal(); document.getElementById('dup-modal').classList.add('hidden'); }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadData();
+  resetForm();
+  render();
+});
+</script>
+</body>
+</html>
