@@ -260,13 +260,13 @@ tailwind.config = {
    navegador (modo local), sin sincronizar.
    ============================================================ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAiosfvDMqjMy6j56T1L3LLHsqKNNgKIu4",
-  authDomain: "rosewood-cupos.firebaseapp.com",
-  databaseURL: "https://rosewood-cupos-default-rtdb.firebaseio.com",
-  projectId: "rosewood-cupos",
-  storageBucket: "rosewood-cupos.firebasestorage.app",
-  messagingSenderId: "902805388208",
-  appId: "1:902805388208:web:42c71eace8a12eccb9b475"
+  apiKey:       "",
+  authDomain:   "",
+  databaseURL:  "",
+  projectId:    "",
+  storageBucket:"",
+  messagingSenderId: "",
+  appId:        ""
 };
 
 /* Nodo donde se guarda todo dentro de la base */
@@ -713,6 +713,8 @@ let applyingRemote = false;  // estamos aplicando datos que vinieron del server
 let pushTimer  = null;
 let remoteSeen = false;   // ya llegó al menos una respuesta del server
 let lastRemoteAt = 0;
+let readError  = false;   // la lectura fue rechazada
+let writeError = false;   // la última escritura falló
 
 function syncConfigured(){
   return !!(FIREBASE_CONFIG && FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.apiKey);
@@ -774,6 +776,7 @@ function initSync(){
   fbDb.ref(DB_PATH).on('value', snap => {
     const val = snap.val();
     remoteSeen = true;
+    readError = false;
     if (!val){
       /* La base está vacía: si sos admin, subimos lo que hay acá */
       if (isAdmin) pushRemote(true);
@@ -781,13 +784,17 @@ function initSync(){
     }
     applyRemote(val);
   }, err => {
-    console.warn('Lectura de Firebase falló:', err);
-    setSyncUi('error', 'Sin conexión');
+    readError = true;
+    console.error('Lectura de Firebase rechazada:', err);
+    setSyncUi('error', 'Sin permiso de lectura');
   });
 
   fbDb.ref('.info/connected').on('value', snap => {
-    if (snap.val() === false && fbReady) setSyncUi('error', 'Reconectando...');
-    else if (fbReady) setSyncUi(isAdmin ? 'on' : 'off', isAdmin ? 'Editando' : 'Solo lectura');
+    if (!fbReady) return;
+    if (readError)  return setSyncUi('error', 'Sin permiso de lectura');
+    if (writeError) return setSyncUi('error', 'Error al guardar');
+    if (snap.val() === false) return setSyncUi('error', 'Reconectando...');
+    setSyncUi(isAdmin ? 'on' : 'off', isAdmin ? 'Editando' : 'Solo lectura');
   });
 }
 
@@ -800,7 +807,7 @@ function applyRemote(val){
       customClubes  = (val.grupos.clubes  || []).filter(x => x && x.key && x.label && x.lider && !baseKeys.has(x.key));
       saveGroups(); rebuildGroups();
     }
-    if (val.caps && typeof val.caps === 'object'){ caps = { ...defaultCaps(), ...val.caps }; saveCaps(); }
+    if (val.caps){ caps = { ...defaultCaps(), ...capsFromWire(val.caps) }; saveCaps(); }
     ensureCaps();
     if (Array.isArray(val.characters)){ characters = val.characters.map(normalizeRecord); saveData(); }
     lastRemoteAt = val.updatedAt || Date.now();
@@ -812,6 +819,26 @@ function applyRemote(val){
   render();
 }
 
+/* Firebase no admite . # $ / [ ] en las CLAVES de un objeto, y los cupos
+   se guardan con claves como "Periodismo / Gaceta|lider". Por eso viajan
+   como lista de pares y se rearman al llegar. */
+function capsToWire(obj){
+  return Object.keys(obj || {}).map(k => ({ k: k, v: Number(obj[k]) || 0 }));
+}
+function capsFromWire(data){
+  const out = {};
+  if (Array.isArray(data)){
+    data.forEach(e => { if (e && typeof e.k === 'string') out[e.k] = Number(e.v) || 0; });
+  } else if (data && typeof data === 'object'){
+    Object.keys(data).forEach(k => {       /* respaldos viejos */
+      const e = data[k];
+      if (e && typeof e === 'object' && typeof e.k === 'string') out[e.k] = Number(e.v) || 0;
+      else out[k] = Number(e) || 0;
+    });
+  }
+  return out;
+}
+
 function queueRemotePush(){
   if (!fbReady || !isAdmin || applyingRemote) return;
   clearTimeout(pushTimer);
@@ -820,16 +847,32 @@ function queueRemotePush(){
 
 function pushRemote(silent){
   if (!fbReady || !isAdmin) return;
-  fbDb.ref(DB_PATH).set({
-    characters,
-    caps,
+  const payload = {
+    characters: characters,
+    caps: capsToWire(caps),
     grupos: { puestos: customPuestos, clubes: customClubes },
     updatedAt: Date.now()
-  }).then(() => {
+  };
+  let promise;
+  try{
+    /* set() puede fallar de forma sincrónica (claves inválidas), así que
+       no alcanza con .catch(): hay que envolverlo en try. */
+    promise = fbDb.ref(DB_PATH).set(payload);
+  }catch(err){
+    writeError = true;
+    console.error('La subida ni siquiera salió:', err);
+    setSyncUi('error', 'Error al guardar');
+    showToast('No se pudo guardar en la nube: ' + (err && err.message ? err.message : 'error'), 'error');
+    return;
+  }
+  promise.then(() => {
+    writeError = false;
     if (!silent) setSyncUi('on', 'Guardado');
-    setTimeout(() => { if (fbReady && isAdmin) setSyncUi('on', 'Editando'); }, 1500);
+    setTimeout(() => { if (fbReady && isAdmin && !writeError) setSyncUi('on', 'Editando'); }, 1500);
   }).catch(err => {
-    console.warn('Escritura rechazada:', err);
+    writeError = true;
+    console.error('Escritura rechazada:', err);
+    setSyncUi('error', 'Error al guardar');
     showToast('No se pudo guardar en la nube: ' + (err && err.code ? err.code : 'error'), 'error');
   });
 }
